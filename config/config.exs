@@ -30,14 +30,9 @@ config :phoenix_live_view,
   # the attribute set on all root tags. Used for Phoenix.LiveView.ColocatedCSS.
   root_tag_attribute: "phx-r"
 
-# Configure the mailer
-#
-# By default it uses the "Local" adapter which stores the emails
-# locally. You can see the emails in your browser, at "/dev/mailbox".
-#
-# For production it's recommended to configure a different adapter
-# at the `config/runtime.exs`.
-config :authmk_oauth_provider, AuthmkOAuthProvider.Mailer, adapter: Swoosh.Adapters.Local
+# The mailer's transport comes from the TOML file ([email]) and the
+# realms' email settings (AuthmkOAuthProvider.Emails). config/dev.exs and
+# config/test.exs pin an adapter instead, so they never send real email.
 
 # JavaScript and CSS are built by esbuild and Tailwind from npm, run with
 # Bun (assets/package.json); see the assets.* aliases in mix.exs.

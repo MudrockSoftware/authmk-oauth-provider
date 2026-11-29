@@ -45,6 +45,18 @@ defmodule AuthmkOAuthProvider.Realms.Resolver do
     end
   end
 
+  @doc """
+  authmk's branding for a context's pages and emails: the realm's display
+  name. `nil` outside a realm, for authmk's defaults.
+  """
+  @spec branding(Authmk.Context.t()) :: %{app_name: String.t()} | nil
+  def branding(ctx) do
+    case context_realm(ctx) do
+      %Realm{} = realm -> %{app_name: realm.display_name || realm.name}
+      nil -> nil
+    end
+  end
+
   @doc "The realm's public URL: its frontend URL, or the server's public URL."
   @spec base_url(Realm.t()) :: String.t()
   def base_url(%Realm{frontend_url: url}) when is_binary(url), do: url

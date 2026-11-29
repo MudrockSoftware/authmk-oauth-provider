@@ -7,6 +7,8 @@ defmodule AuthmkOAuthProvider.Config.Schema do
   #
   # Types:
   #   :string                  - a non-empty string
+  #   :email                   - an email address (`Authmk.Email.valid?/1`)
+  #   :hostname                - a DNS name or an IP address
   #   :boolean
   #   {:integer, min, max}
   #   {:enum, [atom]}          - the input string must equal one of the atom names
@@ -170,6 +172,24 @@ defmodule AuthmkOAuthProvider.Config.Schema do
 
   defp check(:string, value, path),
     do: error(path, "expected a non-empty string, got #{inspect(value)}")
+
+  defp check(:email, value, path) when is_binary(value) do
+    if Authmk.Email.valid?(value),
+      do: {:ok, value},
+      else: error(path, "expected an email address, got #{inspect(value)}")
+  end
+
+  defp check(:email, value, path),
+    do: error(path, "expected an email address, got #{inspect(value)}")
+
+  defp check(:hostname, value, path) when is_binary(value) do
+    if AuthmkOAuthProvider.Hostname.valid?(value),
+      do: {:ok, value},
+      else: error(path, "expected a host name or IP address, got #{inspect(value)}")
+  end
+
+  defp check(:hostname, value, path),
+    do: error(path, "expected a host name or IP address, got #{inspect(value)}")
 
   defp check(:boolean, value, _path) when is_boolean(value), do: {:ok, value}
 

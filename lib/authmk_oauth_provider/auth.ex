@@ -20,6 +20,7 @@ defmodule AuthmkOAuthProvider.Auth do
   """
 
   alias AuthmkOAuthProvider.Config.Secret
+  alias AuthmkOAuthProvider.Emails
   alias AuthmkOAuthProvider.Realms.{Members, Policy, Resolver}
   alias Plug.Crypto.KeyGenerator
 
@@ -108,4 +109,24 @@ defmodule AuthmkOAuthProvider.Auth do
 
   @impl Authmk
   defdelegate database_hook(event, model, data, ctx), to: Policy
+
+  # Not an `Authmk` callback: a plugin's, which authmk also asks the auth
+  # module. A realm's pages and emails carry its name.
+  @doc false
+  defdelegate branding(ctx), to: Resolver
+
+  # Emails, sent for the realm they are about (`AuthmkOAuthProvider.Emails`).
+
+  @impl Authmk
+  def send_verification_email(data, ctx), do: Emails.deliver(:verification, data, ctx)
+
+  @impl Authmk
+  def send_reset_password(data, ctx), do: Emails.deliver(:reset_password, data, ctx)
+
+  @impl Authmk
+  def send_change_email_verification(data, ctx), do: Emails.deliver(:change_email, data, ctx)
+
+  @impl Authmk
+  def send_delete_account_verification(data, ctx),
+    do: Emails.deliver(:delete_account, data, ctx)
 end

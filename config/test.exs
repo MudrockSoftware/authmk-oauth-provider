@@ -17,7 +17,7 @@ config :authmk_oauth_provider, config_path: Path.expand(config_file, __DIR__)
 # We don't run a server during test.
 config :authmk_oauth_provider, AuthmkOAuthProviderWeb.Endpoint, server: false
 
-# In test we don't send emails
+# Emails go to the test process, whatever [email] says.
 config :authmk_oauth_provider, AuthmkOAuthProvider.Mailer, adapter: Swoosh.Adapters.Test
 
 # Disable swoosh api client as it is only required for production adapters

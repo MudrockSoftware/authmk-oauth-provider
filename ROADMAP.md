@@ -116,7 +116,7 @@ Each phase has a "Definition of Done". A phase is not finished until its tests p
 - [x] Lucide icons: a Tailwind plugin over `lucide-static` providing `lucide-*` classes; `<.icon>` switched from Heroicons to Lucide; generator templates updated
 - [ ] Base component set in `core_components.ex` following mudrock.dev's `DESIGN_GUIDE.md` (buttons, forms, tables, alerts, app shell)
 - [x] TOML configuration (`toml` dep): config path from an environment variable or `/etc/<name>/<name>.toml`; a typed schema with defaults; every error reported with its key path; duration (`"30s"`, `"5m"`, `"1d"`) and size types; secrets inline, as `*_file` paths, or from environment variables; an example file with every key
-- [ ] `config/runtime.exs` reduced to bootstrapping; endpoint, repo, and authmk options come from TOML (done); mailer options (to do, with per-realm email in Phase 1)
+- [x] `config/runtime.exs` reduced to bootstrapping; endpoint, repo, authmk, and mailer (`[email]`) options come from TOML
 - [x] Database: one repo module per adapter (`SQLite` always, `Postgres` and `MySQL` when their drivers are compiled in), a dispatcher that picks one from `[database] adapter`, dynamic repos so tests can run one database each (A1)
 - [ ] Self-migration: compiled migration modules in `lib/`, registered in a versioned list, run by `Ecto.Migrator` before the endpoint starts, and startup fails with a clear error if migration fails (done); authmk's tables migrated the same way (done: the first migration is compiled into `lib/`; later authmk schema changes need A2)
 - [x] SQLite setup: WAL mode, `0600` file permissions, directory creation
@@ -138,12 +138,12 @@ Each phase has a "Definition of Done". A phase is not finished until its tests p
 
 - [x] Realm model: an authmk organization plus a realm settings table (name, display name, enabled flag, frontend URL override); created, renamed, disabled, and deleted at runtime (A4). The realm's id is its organization's id, and authmk's tenant (`AuthmkOAuthProvider.Realms`)
 - [x] A `master` realm created at first start; the first admin created by `<name>ctl admin create EMAIL` (an authmk admin and owner of the master realm). Bootstrap settings in TOML are not done
-- [ ] Realm resolution by path (`/realms/{realm}/...`), optionally by host, into authmk's `tenant` option (by path done: `Plugs.Realm`, authmk at `/realms/{realm}/auth/*`; by host to do)
+- [ ] Realm resolution by path (`/realms/{realm}/...`), optionally by host, into authmk's `tenant` option (by path done: `Plugs.Realm`, authmk at `/realms/{realm}/auth/*`; by host comes with Phase 2's compatible paths, which it would route)
 - [x] Users in realms: one server-wide user pool (username and email unique server-wide), realm membership through organization members, enabled flag per membership (an extra `members` field), email verified, created timestamp (`Realms.Members`). Attributes come with the declarative user profile
-- [ ] Declarative user profile: attribute definitions, validators, required/read-only per context (registration, account, admin)
+- [x] Declarative user profile: attribute definitions, validators, required/read-only per context (registration, account, admin) (`Realms.Profile`: typed attributes (text, email, URL, integer, date), single or multivalued, length, range, pattern, and allowed-value validators; per-context hidden, read-only, optional, or required. Values belong to the realm, not the server-wide user, and go when the user leaves it. The forms that use it come with Phases 3, 5, and 6; mapping attributes to claims with Phase 4)
 - [ ] Password credential with Argon2id; realm password policy (length, character classes, history, not username/email, breached-password check via HaveIBeenPwned k-anonymity, expiry) (done except expiry, which needs required actions, A10: `Realms.Passwords`)
 - [x] Sessions: authmk's server-wide sessions; per-realm idle and max lifetime enforced when a realm's client is used (a sign-in older than the realm allows is asked again), "remember me" lifetimes, session listing and revocation (`Realms.Sessions`: a realm session per sign-in through a realm, carried over to the browser's next authmk session)
-- [ ] Per-realm email (SMTP) settings, sender address, templates
+- [x] Per-realm email settings: sender address and name, reply-to, and the realm's own SMTP server when the operator allows it (`[email] realm_servers`), its password encrypted at rest (`Realms.EmailSettings`, `AuthmkOAuthProvider.Emails`). Password reset links go only to a realm's enabled members. Email templates come with Phase 3's branding and localisation
 - [x] Brute-force protection: per-user and per-IP lockout, temporary and permanent, admin unlock (`Realms.Lockouts` per user and realm; per address, authmk's server-wide rate limits)
 - [x] Realm settings stored in typed tables (no key/value tables): `realms`, `realm_password_policies`, `realm_brute_force_policies`
 

@@ -71,6 +71,31 @@ ssl = false
 # How long a query may take.
 timeout = "15s"
 
+[email]
+# "smtp" sends email through the server below. "none" sends nothing:
+# email verification and password reset links are dropped, with a
+# warning in the log.
+delivery = "none"
+# The sender of every email, unless a realm sets its own. Required for
+# smtp.
+# from_address = "no-reply@id.example.com"
+# from_name = "Example sign-in"
+# The SMTP server. Required for smtp.
+# host = "smtp.example.com"
+port = 587
+# "starttls" (usually port 587), "tls" (implicit TLS, usually port 465),
+# or "none" (plain text: only for a server on the same host). The
+# server's certificate is always verified.
+security = "starttls"
+# username = "no-reply@id.example.com"
+# password_file = "/etc/authmk_oauth_provider/smtp_password"
+# How long to wait for the SMTP server.
+timeout = "30s"
+# Let realms send email through SMTP servers of their own (realm email
+# settings). Their admins can then make this server connect to any host
+# it can reach, so leave it off unless you trust every realm admin.
+realm_servers = false
+
 [log]
 # "emergency", "alert", "critical", "error", "warning", "notice", "info",
 # or "debug".

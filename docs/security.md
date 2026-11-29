@@ -64,7 +64,7 @@ Erlang distribution is off (`RELEASE_DISTRIBUTION=none`): no EPMD port and no co
 - Stored hashed (never reversible): passwords (Argon2id), tokens, authorization codes, client secrets, recovery codes.
 - Encrypted at rest with a key from the config: realm signing keys, upstream IdP tokens and secrets, SMTP and LDAP passwords. (Phases 1–2 and 7.)
 - Keys rotate with active, passive, and disabled states, so tokens signed by a retired key stay verifiable until they expire.
-- authmk's secret is derived from `secret_key_base` (`Plug.Crypto.KeyGenerator`, its own salt), so operators keep one secret. It encrypts the realm signing keys at rest and signs authmk's links and requests. Changing `secret_key_base` ends every session and makes the stored signing keys unreadable: realms get new keys, and tokens signed with the old ones stop verifying.
+- authmk's secret is derived from `secret_key_base` (`Plug.Crypto.KeyGenerator`, its own salt), so operators keep one secret. It encrypts the realm signing keys at rest and signs authmk's links and requests. Changing `secret_key_base` ends every session and makes the stored signing keys unreadable: realms get new keys, and tokens signed with the old ones stop verifying. Realms' SMTP passwords become unreadable too, and must be entered again.
 
 ## 6. Realms and the Shared User Pool
 
@@ -75,8 +75,18 @@ Realms are authmk organizations over one server-wide pool of users; a user joins
 - Clients, codes, tokens, consents, and signing keys belong to one realm. A `client_id` is unique within its realm, tokens and codes only work in their realm, and a sign-in request signed in one realm doesn't continue in another.
 - The session cookie is server-wide, but a realm's clients count a user as signed in only with a realm session: a sign-in through that realm, within its idle and maximum lifetimes. A sign-in through another realm doesn't count.
 - Lockouts and password policies are per realm, and so is their weakness: a user has one password, so it can be guessed through whichever of their realms has the weakest brute-force policy, and a password set through a lax realm is also the password for their stricter realms. authmk's per-address rate limits on the sign-in endpoints apply server-wide.
+- User profile values belong to a realm, not to the server-wide user: a realm never sees another's, and a user's values go when they leave the realm. Values are checked against the realm's attribute definitions, and unknown attributes are refused. Validation patterns set by realm admins run with PCRE's match limit, so a pattern that backtracks badly fails the value instead of tying up the server.
+- A realm sends password reset links only to its enabled members; anyone else gets the answer an unknown address gets. Reset requests outside a realm are refused.
 
-## 7. Logs and Telemetry
+## 7. Email
+
+- Email goes out through the SMTP server in `[email]`, or a realm's own when the operator allows it (`[email] realm_servers`, off by default: a realm admin who can set an SMTP host can make the server connect to any host it can reach).
+- The SMTP server's certificate is verified against the system's CA certificates, with STARTTLS (required, not opportunistic) or implicit TLS. `security = "none"` sends in plain text, credentials included; it is meant for a relay on the same host.
+- Realm SMTP passwords are stored encrypted with authmk's secret (AES-GCM, `Authmk.Crypto`), never shown back, and redacted from `inspect/1`.
+- Sender names and addresses set by realm admins are checked: addresses must be valid, and names can't contain line breaks or other control characters (no header injection).
+- Logs of failed deliveries name the kind of email and the SMTP error type only: never addresses, links, or the SMTP server's reply.
+
+## 8. Logs and Telemetry
 
 - No tokens, passwords, secrets, or personal data in logs or telemetry.
 - Request parameters in logs are filtered by an allow-list (`config :phoenix, :filter_parameters`); everything else shows as `[FILTERED]`.
@@ -84,7 +94,7 @@ Realms are authmk organizations over one server-wide pool of users; a user joins
 - Telemetry metadata goes through `AuthmkOAuthProvider.Telemetry`, which keeps only the listed keys and only atoms and short identifiers. Metric labels are route patterns, realm names, client IDs, and enums.
 - Each request carries a `request_id` (also returned as `x-request-id`) for correlating logs without personal data.
 
-## 8. Rules for Every Change
+## 9. Rules for Every Change
 
 - Atoms are never created from untrusted input.
 - Outbound HTTP uses Req, never follows redirects, and blocks private, loopback, and link-local addresses unless an admin allows them (SSRF).

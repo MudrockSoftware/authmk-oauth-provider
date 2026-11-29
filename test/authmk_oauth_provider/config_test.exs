@@ -168,6 +168,59 @@ defmodule AuthmkOAuthProvider.ConfigTest do
     end
   end
 
+  describe "email" do
+    test "is off by default" do
+      assert {:ok, config} = parse(with_secret(""))
+
+      assert %{delivery: :none, port: 587, security: :starttls, realm_servers: false} =
+               config.email
+    end
+
+    test "smtp needs a sender and a server" do
+      assert messages(parse(with_secret(~s([email]\ndelivery = "smtp")))) == [
+               "email.from_address: is required for smtp",
+               "email.host: is required for smtp"
+             ]
+    end
+
+    test "checks addresses and host names" do
+      toml = """
+      [email]
+      delivery = "smtp"
+      from_address = "not an address"
+      host = "smtp..example.com"
+      security = "ssl"
+      """
+
+      assert [address, host, security] = messages(parse(with_secret(toml)))
+      assert address =~ "email.from_address: expected an email address"
+      assert host =~ "email.host: expected a host name or IP address"
+      assert security =~ "email.security: expected one of"
+    end
+
+    test "reads an SMTP server, with its password redacted in dumps" do
+      toml = """
+      [email]
+      delivery = "smtp"
+      from_address = "no-reply@id.example.com"
+      host = "2001:db8::25"
+      port = 465
+      security = "tls"
+      username = "mailer"
+      password = "smtp secret"
+      """
+
+      assert {:ok, config} = parse(with_secret(toml))
+      assert %{host: "2001:db8::25", port: 465, security: :tls} = config.email
+      assert Secret.value(config.email.password) == "smtp secret"
+
+      dump = Config.dump(config)
+      refute dump =~ "smtp secret"
+      assert dump =~ ~s(password = "<redacted>")
+      assert dump =~ ~s(host = "2001:db8::25")
+    end
+  end
+
   describe "dump/1" do
     @tag :tmp_dir
     test "prints every setting, and can be read back", %{tmp_dir: dir} do

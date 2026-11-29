@@ -5,6 +5,9 @@ defmodule AuthmkOAuthProvider.Realms.Policy do
     * Signing in needs a realm (`/realms/{realm}/auth/...`), and only the
       realm's enabled members can. Anyone else fails as a wrong password
       does.
+    * So does asking for a password reset link: a realm sends one only to
+      its enabled members, and answers anyone else as it answers an
+      unknown address.
     * Users locked out of the realm fail the same way; failures count
       towards the realm's lockout (`Realms.Lockouts`).
     * Passwords set through a realm follow its policy (`Realms.Passwords`),
@@ -28,6 +31,8 @@ defmodule AuthmkOAuthProvider.Realms.Policy do
   }
 
   @sign_up [:sign_up_email]
+
+  @reset_request [:request_password_reset]
 
   # The OAuth endpoints that act for the signed-in user.
   @oauth_sign_in [:oauth2_authorize]
@@ -55,6 +60,20 @@ defmodule AuthmkOAuthProvider.Realms.Policy do
     end
   end
 
+  def before_endpoint(endpoint, %Context{} = ctx) when endpoint in @reset_request do
+    case Resolver.context_realm(ctx) do
+      nil ->
+        {:halt, Error.custom(:realm_required, 404, "Ask through a realm")}
+
+      realm ->
+        user = sign_in_user(ctx, :sign_in_email)
+
+        if user != nil and not Members.enabled_member?(realm.id, user.id),
+          do: answer_as_unknown(ctx),
+          else: {:cont, ctx}
+    end
+  end
+
   def before_endpoint(endpoint, %Context{} = ctx) when is_map_key(@password_params, endpoint) do
     password = Map.get(ctx.params, @password_params[endpoint])
 
@@ -77,6 +96,14 @@ defmodule AuthmkOAuthProvider.Realms.Policy do
   end
 
   def before_endpoint(_endpoint, ctx), do: {:cont, ctx}
+
+  # authmk's answer for an address it doesn't know.
+  defp answer_as_unknown(ctx) do
+    case Authmk.Origin.check_redirect(ctx, ctx.params.redirect_to) do
+      :ok -> {:respond, {:ok, %{status: true}, ctx}}
+      {:error, error} -> {:halt, error}
+    end
+  end
 
   defp live_realm_session?(%Context{session: nil}), do: false
 

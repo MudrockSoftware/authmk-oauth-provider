@@ -40,6 +40,18 @@ defmodule AuthmkOAuthProvider.Config do
             ssl: boolean(),
             timeout: pos_integer()
           },
+          email: %{
+            delivery: :none | :smtp,
+            from_address: String.t() | nil,
+            from_name: String.t() | nil,
+            host: String.t() | nil,
+            port: :inet.port_number(),
+            security: :starttls | :tls | :none,
+            username: String.t() | nil,
+            password: Secret.t() | nil,
+            timeout: pos_integer(),
+            realm_servers: boolean()
+          },
           log: %{level: Logger.level(), format: :text | :json}
         }
 
@@ -108,6 +120,31 @@ defmodule AuthmkOAuthProvider.Config do
         {:ssl, :boolean, default: false},
         {:timeout, :duration, default: "15s"}
       ]}, []},
+    {:email,
+     {:section,
+      [
+        # "smtp" sends through the server below; "none" sends nothing
+        # (verification and password reset links are dropped, with a
+        # warning in the log).
+        {:delivery, {:enum, [:none, :smtp]}, default: "none"},
+        # The sender of every email, unless a realm sets its own. Required
+        # for smtp.
+        {:from_address, :email, []},
+        {:from_name, :string, []},
+        # The SMTP server. Required for smtp.
+        {:host, :hostname, []},
+        {:port, {:integer, 1, 65_535}, default: 587},
+        # "starttls" (port 587), "tls" (implicit TLS, port 465), or "none"
+        # (plain text: only for a server on the same host). The server's
+        # certificate is always verified.
+        {:security, {:enum, [:starttls, :tls, :none]}, default: "starttls"},
+        {:username, :string, []},
+        {:password, :secret, []},
+        {:timeout, :duration, default: "30s"},
+        # Let realms send through SMTP servers of their own. Their admins
+        # can then make the server connect to any host it can reach.
+        {:realm_servers, :boolean, default: false}
+      ]}, []},
     {:log,
      {:section,
       [
@@ -162,7 +199,9 @@ defmodule AuthmkOAuthProvider.Config do
   # Rules that span several keys.
   defp check(config) do
     errors =
-      listener_errors(config) ++ https_errors(config.https) ++ database_errors(config.database)
+      listener_errors(config) ++
+        https_errors(config.https) ++
+        database_errors(config.database) ++ email_errors(config.email)
 
     if errors == [], do: {:ok, config}, else: {:error, errors}
   end
@@ -240,6 +279,14 @@ defmodule AuthmkOAuthProvider.Config do
         []
     end
   end
+
+  defp email_errors(%{delivery: :smtp} = email) do
+    for {key, nil} <- [from_address: email.from_address, host: email.host] do
+      %Error{path: ["email", Atom.to_string(key)], reason: "is required for smtp"}
+    end
+  end
+
+  defp email_errors(_email), do: []
 
   @doc """
   Formats `config` as TOML, with every default filled in. Secrets are

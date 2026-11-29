@@ -15,8 +15,8 @@ defmodule AuthmkOAuthProvider.Realms do
 
   alias Authmk.Context
   alias Authmk.Plugins.Organization
-  alias AuthmkOAuthProvider.{Auth, Repo}
-  alias AuthmkOAuthProvider.Realms.{BruteForcePolicy, PasswordPolicy, Realm}
+  alias AuthmkOAuthProvider.{Auth, Config, Repo}
+  alias AuthmkOAuthProvider.Realms.{BruteForcePolicy, EmailSettings, PasswordPolicy, Realm}
 
   @master "master"
 
@@ -48,6 +48,11 @@ defmodule AuthmkOAuthProvider.Realms do
   @doc "The realm's brute-force policy."
   @spec brute_force_policy(Realm.t()) :: BruteForcePolicy.t()
   def brute_force_policy(%Realm{id: id}), do: Repo.get!(BruteForcePolicy, id)
+
+  @doc "The realm's email settings (empty ones when the realm has none)."
+  @spec email_settings(Realm.t()) :: EmailSettings.t()
+  def email_settings(%Realm{id: id}),
+    do: Repo.get(EmailSettings, id) || %EmailSettings{realm_id: id}
 
   @doc """
   Creates a realm from `attrs` (`Realm` fields; `name` is required), with
@@ -146,6 +151,19 @@ defmodule AuthmkOAuthProvider.Realms do
           {:ok, BruteForcePolicy.t()} | {:error, Ecto.Changeset.t()}
   def update_brute_force_policy(%Realm{} = realm, attrs),
     do: realm |> brute_force_policy() |> BruteForcePolicy.changeset(attrs) |> Repo.update()
+
+  @doc """
+  Changes a realm's email settings. Its own SMTP server only when the server
+  allows it (`[email] realm_servers`).
+  """
+  @spec update_email_settings(Realm.t(), map()) ::
+          {:ok, EmailSettings.t()} | {:error, Ecto.Changeset.t()}
+  def update_email_settings(%Realm{} = realm, attrs) do
+    realm
+    |> email_settings()
+    |> EmailSettings.changeset(attrs, Config.get().email.realm_servers)
+    |> Repo.insert_or_update()
+  end
 
   @doc """
   Deletes a realm: its settings, memberships, OAuth clients and their

@@ -15,5 +15,11 @@ adapter = "postgres"
 url = "postgres://authmk:authmk@127.0.0.1:55432/authmk_test"
 pool_size = 2
 
+[email]
+from_address = "no-reply@id.test"
+from_name = "Test sign-in"
+# Tests check realm SMTP settings; nothing is sent (config/test.exs).
+realm_servers = true
+
 [log]
 level = "warning"

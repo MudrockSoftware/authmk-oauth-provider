@@ -7,12 +7,8 @@ defmodule AuthmkOAuthProviderWeb.ConnCase do
   import other functionality to make it easier
   to build common data structures and query the data layer.
 
-  Finally, if the test case interacts with the database,
-  we enable the SQL sandbox, so changes done to the database
-  are reverted at the end of every test. If you are using
-  PostgreSQL, you can even run database tests asynchronously
-  by setting `use AuthmkOAuthProviderWeb.ConnCase, async: true`, although
-  this option is not recommended for other databases.
+  Each test gets its own migrated SQLite database (see
+  `AuthmkOAuthProvider.DataCase`).
   """
 
   use ExUnit.CaseTemplate
@@ -32,7 +28,7 @@ defmodule AuthmkOAuthProviderWeb.ConnCase do
   end
 
   setup tags do
-    AuthmkOAuthProvider.DataCase.setup_sandbox(tags)
-    {:ok, conn: Phoenix.ConnTest.build_conn()}
+    %{repo: repo} = AuthmkOAuthProvider.DataCase.setup_database(tags)
+    {:ok, conn: Phoenix.ConnTest.build_conn(), repo: repo}
   end
 end

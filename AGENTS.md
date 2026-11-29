@@ -19,10 +19,12 @@ Where these project rules conflict with the generic Phoenix guidelines further d
 ## JavaScript packages
 
 - npm packages are installed by Bun into `assets/` (`assets/package.json`, `assets/bun.lock`, committed). This includes the Phoenix JS packages, `topbar`, `daisyui`, `lucide-static`, `@fontsource-variable/inter`, and the `esbuild` and `@tailwindcss/cli` build tools; nothing is vendored or fetched from GitHub through `mix.exs`.
-- `bunfig.toml` sets `[install] minimumReleaseAge = 259200` (3 days, in seconds): Bun only installs versions published at least 3 days ago. Keep that setting on every Bun project in this repository; never lower it or bypass it.
+- `assets/bunfig.toml` sets `[install] minimumReleaseAge = 259200` (3 days, in seconds): Bun only installs versions published at least 3 days ago. Keep that setting on every Bun project in this repository; never lower it or bypass it. Run `bun add` from `assets/` so it applies.
 - Builds use `bun install --frozen-lockfile`.
 - The npm versions of `phoenix`, `phoenix_html`, and `phoenix_live_view` must equal the Hex versions in `mix.lock`. Update both together.
-- Phase 0 of the roadmap moves the app to this setup; until it lands, `mix.exs` still has the generator's `:esbuild`, `:tailwind`, `:heroicons`, and `:daisyui` deps.
+- esbuild and Tailwind run on Bun's runtime (`bun --bun run build:js` / `build:css`, scripts in `assets/package.json`), never on Node. `mix assets.setup`, `mix assets.build`, and `mix assets.deploy` call them through mise, and the dev server runs them as watchers (`config/dev.exs`). `NODE_PATH` points at `_build/<env>` so they find `phoenix-colocated`.
+- **TypeScript, not JavaScript**, for everything in `assets/` (`js/app.ts`, hooks, `tailwind/lucide.ts`), with `strict` on. esbuild and Bun only strip types, so `mise exec -- mix assets.check` (part of `mix lint`) runs `tsc`: `assets/tsconfig.json` for browser code, `assets/tailwind/tsconfig.json` (Bun types) for build-time code. Declarations for untyped modules and globals go in `assets/js/env.d.ts`. Colocated hooks inside HEEx are plain JavaScript.
+- Inter's `@font-face` rules are imported in `assets/js/app.ts`; esbuild writes them to `assets/js/app.css` and the font files to `assets/fonts/`. The root layout links that CSS file next to Tailwind's.
 
 ## authmk (we own it)
 
@@ -41,7 +43,8 @@ Where these project rules conflict with the generic Phoenix guidelines further d
 
 ## Configuration
 
-- Operators configure the server with one TOML file, loaded and validated at boot (like Sovite's `Sovite.Core.Config`, `../sovite/lib/core/config.ex`, https://github.com/mudrockdev/sovite). Every setting has a typed schema entry, a default, and an entry in the example config file.
+- Operators configure the server with one TOML file, loaded and validated at boot by `AuthmkOAuthProvider.Config` (modelled on Sovite's `Sovite.Core.Config`, `../sovite/lib/core/config.ex`, https://github.com/mudrockdev/sovite). The path is `$AUTHMK_OAUTH_PROVIDER_CONFIG`, or the `:config_path` set in `config/*.exs`. Development and tests use `config/dev.toml` and `config/test.toml`.
+- Every setting has a typed entry in the schema (`@schema` in `lib/authmk_oauth_provider/config.ex`), a default, and an entry in `config.example.toml`. A test checks that the example, dev, and test files are valid.
 - Errors name the key path. Durations are strings like `"30s"`, `"5m"`, `"1d"`; sizes like `"25M"`.
 - Do not add operator settings to `config/*.exs` or read them with `System.get_env` in application code. `config/runtime.exs` only bootstraps; the endpoint, repo, mailer, and authmk options come from the TOML config.
 - Secrets can be inline, in a file (`*_file` keys), or in an environment variable. They are never logged and are redacted by `config show`.
@@ -58,7 +61,8 @@ The app's data lives in one database through Ecto. SQLite is the default; Postgr
 - Never edit a migration that has shipped. Change the schema with a new migration.
 - Every table is defined explicitly, with its own typed Ecto schema. No generic key/value tables, and no "type + untyped value" columns.
 - Realm-scoped tables carry the realm reference, and unique indexes include it (for example, username unique per realm).
-- Tests use one migrated SQLite database per test (not the Ecto sandbox). PostgreSQL and MySQL tests are tagged and also run in CI.
+- Tests use one migrated SQLite database per test (not the Ecto sandbox): `AuthmkOAuthProvider.DataCase` and `ConnCase` start it and select it with `Repo.put_dynamic_repo/1`, so tests can be `async: true`. PostgreSQL and MySQL tests are tagged and also run in CI.
+- Application code calls `AuthmkOAuthProvider.Repo` (`Repo.all/2`, `Repo.insert/2`, ...), which forwards to the adapter's repo module. Use the adapter modules (`Repo.SQLite`, ...) directly only in adapter-specific code and tests.
 
 ## Security
 
@@ -85,7 +89,7 @@ The app's data lives in one database through Ecto. SQLite is the default; Postgr
 
 ## Checks
 
-- Use `mise exec -- mix precommit` when you are done with all changes and fix any pending issues. Phase 0 replaces it with `mix lint` (format, warnings as errors, `credo --strict`, xref cycles, dialyzer) plus tests on all three adapters; use those once they exist.
+- When you are done with all changes, run `mise exec -- mix lint` (format check, warnings as errors, `credo --strict`, compile-time xref cycles, dialyzer) and `mise exec -- mix test`, and fix what they report. Tests on PostgreSQL and MySQL come with the test harness in Phase 0.
 
 ## Project guidelines
 - Use the already included and available `:req` (`Req`) library for HTTP requests, **avoid** `:httpoison`, `:tesla`, and `:httpc`. Req is included by default and is the preferred HTTP client for Phoenix apps
@@ -118,7 +122,7 @@ custom classes must fully style the input
 - Build components with daisyUI 5 and the mudrock themes (see "UI" at the top), following mudrock.dev's `DESIGN_GUIDE.md`
 - Out of the box **only the app.js and app.css bundles are supported**
   - You cannot reference an external vendor'd script `src` or link `href` in the layouts
-  - You must import the vendor deps into app.js and app.css to use them
+  - You must import the vendor deps into app.ts and app.css to use them
   - **Never write inline <script>custom js</script> tags within templates**
 
 ### UI/UX & design guidelines

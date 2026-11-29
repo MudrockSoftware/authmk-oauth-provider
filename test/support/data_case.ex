@@ -1,17 +1,10 @@
 defmodule AuthmkOAuthProvider.DataCase do
   @moduledoc """
-  This module defines the setup for tests requiring
-  access to the application's data layer.
+  The setup for tests that use the database.
 
-  You may define functions here to be used as helpers in
-  your tests.
-
-  Finally, if the test case interacts with the database,
-  we enable the SQL sandbox, so changes done to the database
-  are reverted at the end of every test. If you are using
-  PostgreSQL, you can even run database tests asynchronously
-  by setting `use AuthmkOAuthProvider.DataCase, async: true`, although
-  this option is not recommended for other databases.
+  Each test gets its own SQLite database file, migrated from empty, and
+  the test process is pointed at it with `Repo.put_dynamic_repo/1`. Tests
+  can therefore run with `async: true`.
   """
 
   use ExUnit.CaseTemplate
@@ -28,16 +21,34 @@ defmodule AuthmkOAuthProvider.DataCase do
   end
 
   setup tags do
-    AuthmkOAuthProvider.DataCase.setup_sandbox(tags)
-    :ok
+    AuthmkOAuthProvider.DataCase.setup_database(tags)
   end
 
   @doc """
-  Sets up the sandbox based on the test tags.
+  Starts a migrated SQLite database for the test and selects it for the
+  test process. Returns `%{repo: pid}`.
   """
-  def setup_sandbox(tags) do
-    pid = Ecto.Adapters.SQL.Sandbox.start_owner!(AuthmkOAuthProvider.Repo, shared: not tags[:async])
-    on_exit(fn -> Ecto.Adapters.SQL.Sandbox.stop_owner(pid) end)
+  def setup_database(_tags) do
+    dir = Path.join([File.cwd!(), "tmp", "test", "db-#{System.unique_integer([:positive])}"])
+    File.rm_rf!(dir)
+
+    config = %{
+      adapter: :sqlite,
+      path: Path.join(dir, "test.db"),
+      pool_size: 1,
+      timeout: 15_000
+    }
+
+    pid =
+      start_supervised!(%{
+        id: :repo,
+        start: {AuthmkOAuthProvider.Repo, :start_unnamed, [config]},
+        type: :supervisor
+      })
+
+    AuthmkOAuthProvider.Repo.put_dynamic_repo(pid)
+    on_exit(fn -> File.rm_rf(dir) end)
+    %{repo: pid}
   end
 
   @doc """

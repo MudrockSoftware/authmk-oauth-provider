@@ -1,18 +1,32 @@
-# AuthmkOAuthProvider
+# authmk OAuth provider
 
-To start your Phoenix server:
+An OAuth 2.1 and OpenID Connect identity provider built on
+[authmk](https://github.com/MudrockSoftware/authmk). It is in early
+development; see [ROADMAP.md](ROADMAP.md) for the plan.
 
-* Run `mix setup` to install and setup dependencies
-* Start Phoenix endpoint with `mix phx.server` or inside IEx with `iex -S mix phx.server`
+## Development
 
-Now you can visit [`localhost:4000`](http://localhost:4000) from your browser.
+Erlang, Elixir, and Bun are pinned in `mise.toml`; run everything through
+mise.
 
-Ready to run in production? Please [check our deployment guides](https://phoenix.hexdocs.pm/deployment.html).
+```sh
+mise install
+mise exec -- mix setup        # Elixir deps, npm packages (Bun), assets
+mise exec -- mix phx.server   # http://localhost:4000
+```
 
-## Learn more
+The server reads its settings from one TOML file: `config/dev.toml` in
+development. `config.example.toml` lists every key. The database (SQLite by
+default; PostgreSQL and MySQL are also supported) is created and migrated
+at startup.
 
-* Official website: https://www.phoenixframework.org/
-* Guides: https://phoenix.hexdocs.pm/overview.html
-* Docs: https://phoenix.hexdocs.pm
-* Forum: https://elixirforum.com/c/phoenix-forum
-* Source: https://github.com/phoenixframework/phoenix
+Before sending a change:
+
+```sh
+mise exec -- mix lint
+mise exec -- mix test
+```
+
+## License
+
+GNU Affero General Public License v3.0; see [LICENSE](LICENSE).

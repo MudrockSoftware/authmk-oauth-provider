@@ -1,0 +1,45 @@
+# Example configuration with every key and its default.
+#
+# The server reads $AUTHMK_OAUTH_PROVIDER_CONFIG, or
+# /etc/authmk_oauth_provider/config.toml when that is not set.
+#
+# Durations are strings such as "500ms", "30s", "5m", "1h", or "1d".
+# Secrets can be inline (key = "..."), read from a file
+# (key_file = "/path"), or read from an environment variable
+# (key_env = "NAME"). Set only one of the three.
+#
+# Realm settings (clients, roles, branding, ...) are not here: they live
+# in the database and are managed in the admin console.
+
+[server]
+# The URL users and clients reach the server at, without a trailing "/".
+public_url = "http://localhost:4000"
+# Signs and encrypts cookies: at least 64 bytes. Required.
+# Generate one with: openssl rand -base64 64
+# secret_key_base = "..."
+secret_key_base_file = "/etc/authmk_oauth_provider/secret_key_base"
+
+[http]
+ip = "127.0.0.1"
+port = 4000
+
+[database]
+# "sqlite", "postgres", or "mysql". The database is created and migrated
+# at startup.
+adapter = "sqlite"
+# SQLite only: the database file. A relative path is relative to this
+# file's directory.
+path = "/var/lib/authmk_oauth_provider/data.db"
+# PostgreSQL and MySQL only (required for them), for example
+# "postgres://user:password@localhost/authmk_oauth_provider".
+# url_env = "DATABASE_URL"
+pool_size = 10
+# PostgreSQL and MySQL only: use TLS and verify the server's certificate.
+ssl = false
+# How long a query may take.
+timeout = "15s"
+
+[log]
+# "emergency", "alert", "critical", "error", "warning", "notice", "info",
+# or "debug".
+level = "info"

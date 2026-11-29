@@ -1,0 +1,18 @@
+# Test settings. Tests that use the database start their own SQLite
+# database (AuthmkOAuthProvider.DataCase); this one serves the endpoint.
+
+[server]
+public_url = "http://localhost:4002"
+secret_key_base = "BsucQeKtTSpq42fLt7S4Y5mt5wAw4DBG+On9GbNV8K0TYeC/tH0ORrB/EKI0GPsB+GoGjtQK+fKw4LUNKvdMvQ=="
+
+[http]
+ip = "127.0.0.1"
+port = 4002
+
+[database]
+adapter = "sqlite"
+path = "../tmp/test/app.db"
+pool_size = 2
+
+[log]
+level = "warning"

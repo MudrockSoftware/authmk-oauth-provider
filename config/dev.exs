@@ -1,11 +1,7 @@
 import Config
 
-# Configure your database
-config :authmk_oauth_provider, AuthmkOAuthProvider.Repo,
-  database: Path.expand("../authmk_oauth_provider_dev.db", __DIR__),
-  pool_size: 5,
-  stacktrace: true,
-  show_sensitive_data_on_connection_error: true
+# The development config file (database, listener, secrets).
+config :authmk_oauth_provider, config_path: Path.expand("dev.toml", __DIR__)
 
 # For development, we disable any cache and enable
 # debugging and code reloading.
@@ -13,18 +9,31 @@ config :authmk_oauth_provider, AuthmkOAuthProvider.Repo,
 # The watchers configuration can be used to run external
 # watchers to your application. For example, we can use it
 # to bundle .js and .css sources.
+assets = Path.expand("../assets", __DIR__)
+node_path = %{"NODE_PATH" => Path.expand("../_build/dev", __DIR__)}
+
 config :authmk_oauth_provider, AuthmkOAuthProviderWeb.Endpoint,
-  # Binding to loopback ipv4 address prevents access from other machines.
-  # Change to `ip: {0, 0, 0, 0}` to allow access from other machines.
-  http: [ip: {127, 0, 0, 1}],
   check_origin: false,
   code_reloader: true,
   debug_errors: true,
-  secret_key_base: "pEzpkN6Cw1UGktae/3o+6F1TytgzEuJnOV0wYq8MZWP/cMTKO08fQWWzmfKIzCVW",
+  # esbuild and Tailwind from npm, on Bun, through mise.
   watchers: [
-    esbuild:
-      {Esbuild, :install_and_run, [:authmk_oauth_provider, ~w(--sourcemap=inline --watch)]},
-    tailwind: {Tailwind, :install_and_run, [:authmk_oauth_provider, ~w(--watch)]}
+    mise:
+      ~w(exec -- bun --bun run build:js --sourcemap=inline --watch) ++
+        [cd: assets, env: node_path],
+    mise: ~w(exec -- bun --bun run build:css --watch) ++ [cd: assets, env: node_path]
+  ],
+  live_reload: [
+    web_console_logger: true,
+    patterns: [
+      # Static assets, except user uploads
+      ~r"priv/static/(?!uploads/).*\.(js|css|png|jpeg|jpg|gif|svg)$"E,
+      # Gettext translations
+      ~r"priv/gettext/.*\.po$"E,
+      # Router, Controllers, LiveViews and LiveComponents
+      ~r"lib/authmk_oauth_provider_web/router\.ex$"E,
+      ~r"lib/authmk_oauth_provider_web/(controllers|live|components)/.*\.(ex|heex)$"E
+    ]
   ]
 
 # ## SSL Support

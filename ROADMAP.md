@@ -1,6 +1,6 @@
 # Roadmap
 
-An identity and access management server written in Elixir/OTP and built on [authmk](https://github.com/mudrockdev/authmk): an OAuth 2.1 and OpenID Connect provider with realms, clients, roles, groups, identity brokering, user federation, and admin and account consoles.
+An identity and access management server written in Elixir/OTP and built on [authmk](https://github.com/MudrockSoftware/authmk): an OAuth 2.1 and OpenID Connect provider with realms, clients, roles, groups, identity brokering, user federation, and admin and account consoles.
 
 It ships as one application:
 
@@ -106,26 +106,26 @@ Each phase has a "Definition of Done". A phase is not finished until its tests p
 
 ### Phase 0 — Foundations
 
-- [ ] License: AGPL-3.0 `LICENSE` file, `licenses: ["AGPL-3.0"]` in `mix.exs`, SPDX header policy
-- [ ] Toolchain through mise (`mise.toml`: erlang, elixir, bun); every command runs as `mise exec -- ...`
-- [ ] JavaScript packages from npm through Bun: `assets/package.json` and `bun.lock` for `phoenix`, `phoenix_html`, `phoenix_live_view`, `topbar`, `daisyui`, `lucide-static`, `@fontsource-variable/inter`, `esbuild`, and `@tailwindcss/cli`; `bunfig.toml` with `minimumReleaseAge = 259200` (3 days); drop the `:heroicons` and `:daisyui` GitHub deps, the vendored copies, and the `:esbuild`/`:tailwind` binary downloaders; npm `phoenix*` versions pinned to the `mix.lock` versions
-- [ ] Add `authmk` as a dependency (Hex release, with a `path: "../authmk"` override for local framework work)
-- [ ] mudrock.dev theme: daisyUI 5 from npm with the `mudrock` and `mudrock-dark` themes, `themes: false`, an `include:` list of used components, the `dark` variant, Inter Variable, and focus styles, as in mudrock.dev's `layout.css`
-- [ ] Lucide icons: a Tailwind plugin over `lucide-static` providing `lucide-*` classes; `<.icon>` switched from Heroicons to Lucide; generator templates updated
+- [ ] License: AGPL-3.0 `LICENSE` file and `licenses: ["AGPL-3.0"]` in `mix.exs` (done); SPDX header policy (to do)
+- [x] Toolchain through mise (`mise.toml`: erlang, elixir, bun); every command runs as `mise exec -- ...`
+- [x] JavaScript packages from npm through Bun: `assets/package.json` and `bun.lock` for `phoenix`, `phoenix_html`, `phoenix_live_view`, `topbar`, `daisyui`, `lucide-static`, `@fontsource-variable/inter`, `esbuild`, `@tailwindcss/cli`, and `typescript`; front-end code in strict TypeScript, type-checked in `mix lint`; `bunfig.toml` with `minimumReleaseAge = 259200` (3 days); drop the `:heroicons` and `:daisyui` GitHub deps, the vendored copies, and the `:esbuild`/`:tailwind` binary downloaders; npm `phoenix*` versions pinned to the `mix.lock` versions
+- [x] Add `authmk` as a dependency (Hex release; `AUTHMK_PATH=../authmk` builds against a local checkout for framework work)
+- [x] mudrock.dev theme: daisyUI 5 from npm with the `mudrock` and `mudrock-dark` themes, `themes: false`, an `include:` list of used components, the `dark` variant, Inter Variable, and focus styles, as in mudrock.dev's `layout.css`
+- [x] Lucide icons: a Tailwind plugin over `lucide-static` providing `lucide-*` classes; `<.icon>` switched from Heroicons to Lucide; generator templates updated
 - [ ] Base component set in `core_components.ex` following mudrock.dev's `DESIGN_GUIDE.md` (buttons, forms, tables, alerts, app shell)
-- [ ] TOML configuration (`toml` dep): config path from an environment variable or `/etc/<name>/<name>.toml`; a typed schema with defaults; every error reported with its key path; duration (`"30s"`, `"5m"`, `"1d"`) and size types; secrets inline, as `*_file` paths, or from environment variables; an example file with every key
-- [ ] `config/runtime.exs` reduced to bootstrapping; endpoint, repo, mailer, and authmk options come from TOML (A3)
-- [ ] Database: one repo module per adapter (`SQLite` always, `Postgres` and `MySQL` when their drivers are compiled in), a dispatcher that picks one from `[database] adapter`, dynamic repos so tests can run one database each (A1)
-- [ ] Self-migration: compiled migration modules in `lib/`, registered in a versioned list, run by `Ecto.Migrator` before the endpoint starts; authmk's tables migrated the same way (A2); startup fails with a clear error if migration fails
-- [ ] SQLite setup: WAL mode, `0600` file permissions, directory creation
-- [ ] Supervision order: config → logging → repo and migrations → authmk → endpoint
+- [x] TOML configuration (`toml` dep): config path from an environment variable or `/etc/<name>/<name>.toml`; a typed schema with defaults; every error reported with its key path; duration (`"30s"`, `"5m"`, `"1d"`) and size types; secrets inline, as `*_file` paths, or from environment variables; an example file with every key
+- [ ] `config/runtime.exs` reduced to bootstrapping; endpoint and repo options come from TOML (done); mailer and authmk options (to do, A3)
+- [x] Database: one repo module per adapter (`SQLite` always, `Postgres` and `MySQL` when their drivers are compiled in), a dispatcher that picks one from `[database] adapter`, dynamic repos so tests can run one database each (A1)
+- [ ] Self-migration: compiled migration modules in `lib/`, registered in a versioned list, run by `Ecto.Migrator` before the endpoint starts, and startup fails with a clear error if migration fails (done; no tables yet); authmk's tables migrated the same way (to do, A2)
+- [x] SQLite setup: WAL mode, `0600` file permissions, directory creation
+- [ ] Supervision order: config → logging → repo and migrations → authmk → endpoint (done except authmk, which is not started yet)
 - [ ] CLI (`<name>ctl`, running through `bin/<name> eval` so it works with the server stopped): `config check`, `config show` (secrets redacted), `migrate`, `version`
 - [ ] Listener settings: HTTP/HTTPS, TLS certificates with reload, proxy headers (`X-Forwarded-*` from trusted proxies only), hostname/frontend URL and separate admin URL
 - [ ] Health (`/health/live`, `/health/ready`) and Prometheus metrics on a separate management listener
 - [ ] Logging: structured, request IDs, no tokens, passwords, or secrets ever
 - [ ] Telemetry events defined from day one (login, token, admin, database)
-- [ ] Checks: `mix lint` (format, warnings as errors, `credo --strict`, xref cycles, dialyzer), coverage threshold (85%), a working `.githooks/pre-commit` set up by `mix setup`
-- [ ] Test harness: one migrated SQLite database per test, opt-in PostgreSQL and MySQL tags, `compose.yml` with PostgreSQL and MySQL for local runs
+- [ ] Checks: `mix lint` (format, warnings as errors, `credo --strict`, compile-time xref cycles, dialyzer) (done); 85% coverage threshold (configured in `mix.exs`, not met yet: the generator's components and the PostgreSQL and MySQL repos are untested); a working `.githooks/pre-commit` set up by `mix setup` (to do)
+- [ ] Test harness: one migrated SQLite database per test (done); opt-in PostgreSQL and MySQL tags, `compose.yml` with PostgreSQL and MySQL for local runs (to do)
 - [ ] CI: lint, tests on SQLite, PostgreSQL, and MySQL, `bun install --frozen-lockfile`, `config check` on the example file
 - [ ] Release: `mix release`, single binary with `burrito_ng`, `Containerfile`, `.deb`/`.rpm` with nfpm, systemd unit, sysusers and tmpfiles files
 - [ ] Security model document: threat model, secret handling, key storage, privileges

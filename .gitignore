@@ -40,3 +40,6 @@ npm-debug.log
 *.db-*
 
 example
+
+# Dialyzer PLTs.
+/priv/plts/

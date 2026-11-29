@@ -8,9 +8,10 @@ defmodule AuthmkOAuthProviderWeb.CoreComponents do
   with doc strings and declarative assigns. You may customize and style
   them in any way you want, based on your application growth and needs.
 
-  The foundation for styling is Tailwind CSS, a utility-first CSS framework,
-  augmented with daisyUI, a Tailwind CSS plugin that provides UI components
-  and themes. Here are useful references:
+  The design follows mudrock.dev's DESIGN_GUIDE.md: Tailwind CSS with
+  daisyUI 5 components and the `mudrock` and `mudrock-dark` themes
+  (assets/css/app.css). Use daisyUI's semantic colours (`primary`,
+  `base-100`, `error`, ...), never raw colours. Useful references:
 
     * [daisyUI](https://daisyui.com/docs/intro/) - a good place to get
       started and see the available components.
@@ -19,7 +20,7 @@ defmodule AuthmkOAuthProviderWeb.CoreComponents do
       we build on. You will use it for layout, sizing, flexbox, grid, and
       spacing.
 
-    * [Heroicons](https://heroicons.com) - see `icon/1` for usage.
+    * [Lucide](https://lucide.dev) - see `icon/1` for usage.
 
     * [Phoenix.Component](https://phoenix-live-view.hexdocs.pm/Phoenix.Component.html) -
       the component system used by Phoenix. Some components, such as `<.link>`
@@ -29,6 +30,7 @@ defmodule AuthmkOAuthProviderWeb.CoreComponents do
   use Phoenix.Component
   use Gettext, backend: AuthmkOAuthProviderWeb.Gettext
 
+  alias Phoenix.HTML.Form
   alias Phoenix.LiveView.JS
 
   @doc """
@@ -71,15 +73,15 @@ defmodule AuthmkOAuthProviderWeb.CoreComponents do
         @kind == :info && "alert-info",
         @kind == :error && "alert-error"
       ]}>
-        <.icon :if={@kind == :info} name="hero-information-circle" class="size-5 shrink-0" />
-        <.icon :if={@kind == :error} name="hero-exclamation-circle" class="size-5 shrink-0" />
+        <.icon :if={@kind == :info} name="lucide-info" class="size-5 shrink-0" />
+        <.icon :if={@kind == :error} name="lucide-circle-alert" class="size-5 shrink-0" />
         <div>
           <p :if={@title} class="font-semibold">{@title}</p>
           <p>{msg}</p>
         </div>
         <div class="flex-1" />
-        <button type="button" class="group self-start cursor-pointer" aria-label={gettext("close")}>
-          <.icon name="hero-x-mark" class="size-5 opacity-40 group-hover:opacity-70" />
+        <button type="button" class="group self-start cursor-pointer" aria-label={gettext("Close")}>
+          <.icon name="lucide-x" class="size-5 opacity-40 group-hover:opacity-70" />
         </button>
       </div>
     </div>
@@ -208,7 +210,7 @@ defmodule AuthmkOAuthProviderWeb.CoreComponents do
   def input(%{type: "checkbox"} = assigns) do
     assigns =
       assign_new(assigns, :checked, fn ->
-        Phoenix.HTML.Form.normalize_value("checkbox", assigns[:value])
+        Form.normalize_value("checkbox", assigns[:value])
       end)
 
     ~H"""
@@ -272,7 +274,7 @@ defmodule AuthmkOAuthProviderWeb.CoreComponents do
             @errors != [] && (@error_class || "textarea-error")
           ]}
           {@rest}
-        >{Phoenix.HTML.Form.normalize_value("textarea", @value)}</textarea>
+        >{Form.normalize_value("textarea", @value)}</textarea>
       </label>
       <.error :for={msg <- @errors}>{msg}</.error>
     </div>
@@ -289,7 +291,7 @@ defmodule AuthmkOAuthProviderWeb.CoreComponents do
           type={@type}
           name={@name}
           id={@id}
-          value={Phoenix.HTML.Form.normalize_value(@type, @value)}
+          value={Form.normalize_value(@type, @value)}
           class={[
             @class || "w-full input",
             @errors != [] && (@error_class || "input-error")
@@ -306,7 +308,7 @@ defmodule AuthmkOAuthProviderWeb.CoreComponents do
   defp error(assigns) do
     ~H"""
     <p class="mt-1.5 flex gap-2 items-center text-sm text-error">
-      <.icon name="hero-exclamation-circle" class="size-5" />
+      <.icon name="lucide-circle-alert" class="size-5" />
       {render_slot(@inner_block)}
     </p>
     """
@@ -426,29 +428,27 @@ defmodule AuthmkOAuthProviderWeb.CoreComponents do
   end
 
   @doc """
-  Renders a [Heroicon](https://heroicons.com).
+  Renders a [Lucide](https://lucide.dev) icon.
 
-  Heroicons come in three styles – outline, solid, and mini.
-  By default, the outline style is used, but solid and mini may
-  be applied by using the `-solid` and `-mini` suffix.
+  Icons come from the `lucide-static` npm package through the Tailwind
+  plugin in `assets/tailwind/lucide.ts`, which bundles the icons a
+  template uses into app.css. They take the text colour; size them with
+  `size-4`, `size-5`, or `size-6` (16, 20, 24px).
 
-  You can customize the size and colors of the icons by setting
-  width, height, and background color classes.
-
-  Icons are extracted from the `deps/heroicons` directory and bundled within
-  your compiled app.css by the plugin in `assets/vendor/heroicons.js`.
+  Icons are decorative (`aria-hidden`): give the surrounding button or
+  link an `aria-label` when the icon is its only content.
 
   ## Examples
 
-      <.icon name="hero-x-mark" />
-      <.icon name="hero-arrow-path" class="ml-1 size-3 motion-safe:animate-spin" />
+      <.icon name="lucide-x" />
+      <.icon name="lucide-refresh-cw" class="ml-1 size-3 motion-safe:animate-spin" />
   """
   attr :name, :string, required: true
   attr :class, :any, default: "size-4"
 
-  def icon(%{name: "hero-" <> _} = assigns) do
+  def icon(%{name: "lucide-" <> _} = assigns) do
     ~H"""
-    <span class={[@name, @class]} />
+    <span class={[@name, @class]} aria-hidden="true" />
     """
   end
 

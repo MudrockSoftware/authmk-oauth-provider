@@ -1,0 +1,13 @@
+_build
+deps
+dist
+tmp
+cover
+doc
+example
+priv/plts
+priv/static/assets
+assets/node_modules
+*.db
+*.db-*
+.git

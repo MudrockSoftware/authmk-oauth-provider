@@ -10,6 +10,7 @@ Where these project rules conflict with the generic Phoenix guidelines further d
 ## License
 
 - GNU AGPL v3 (`AGPL-3.0`). Do not add dependencies whose licenses are incompatible with it.
+- SPDX headers: files that can end up outside the repository on their own (shell scripts, systemd units and tmpfiles/sysusers files, Containerfiles, nfpm and compose files, CI workflows, the git hook, the container config) start with a comment line `SPDX-License-Identifier: AGPL-3.0-only`. Elixir, TypeScript, CSS, and Markdown files do not need one; `LICENSE` covers them.
 
 ## Toolchain: always through mise
 
@@ -44,7 +45,7 @@ Where these project rules conflict with the generic Phoenix guidelines further d
 ## Configuration
 
 - Operators configure the server with one TOML file, loaded and validated at boot by `AuthmkOAuthProvider.Config` (modelled on Sovite's `Sovite.Core.Config`, `../sovite/lib/core/config.ex`, https://github.com/mudrockdev/sovite). The path is `$AUTHMK_OAUTH_PROVIDER_CONFIG`, or the `:config_path` set in `config/*.exs`. Development and tests use `config/dev.toml` and `config/test.toml`.
-- Every setting has a typed entry in the schema (`@schema` in `lib/authmk_oauth_provider/config.ex`), a default, and an entry in `config.example.toml`. A test checks that the example, dev, and test files are valid.
+- Every setting has a typed entry in the schema (`@schema` in `lib/authmk_oauth_provider/config.ex`), a default, and an entry in `config.example.toml`. A test checks that the example, dev, test, and container (`packaging/container.toml`) files are valid. `config show` must print every new key: give its type a case in `Config.dump/1` if it needs one.
 - Errors name the key path. Durations are strings like `"30s"`, `"5m"`, `"1d"`; sizes like `"25M"`.
 - Do not add operator settings to `config/*.exs` or read them with `System.get_env` in application code. `config/runtime.exs` only bootstraps; the endpoint, repo, mailer, and authmk options come from the TOML config.
 - Secrets can be inline, in a file (`*_file` keys), or in an environment variable. They are never logged and are redacted by `config show`.
@@ -61,12 +62,22 @@ The app's data lives in one database through Ecto. SQLite is the default; Postgr
 - Never edit a migration that has shipped. Change the schema with a new migration.
 - Every table is defined explicitly, with its own typed Ecto schema. No generic key/value tables, and no "type + untyped value" columns.
 - Realm-scoped tables carry the realm reference, and unique indexes include it (for example, username unique per realm).
-- Tests use one migrated SQLite database per test (not the Ecto sandbox): `AuthmkOAuthProvider.DataCase` and `ConnCase` start it and select it with `Repo.put_dynamic_repo/1`, so tests can be `async: true`. PostgreSQL and MySQL tests are tagged and also run in CI.
+- Tests use one migrated database per test (not the Ecto sandbox): `AuthmkOAuthProvider.DataCase` and `ConnCase` start it and select it with `Repo.put_dynamic_repo/1`, so tests can be `async: true`. By default that is a SQLite file; with `TEST_DATABASE=postgres` or `TEST_DATABASE=mysql` the whole suite runs on that server instead (a new database per test, on the servers in `compose.yml`; config in `config/test.postgres.toml` and `config/test.mysql.toml`). CI runs all three.
+- PostgreSQL and MySQL need `pool_size` of at least 2: Ecto's migrator holds a lock on one connection and migrates on another.
 - Application code calls `AuthmkOAuthProvider.Repo` (`Repo.all/2`, `Repo.insert/2`, ...), which forwards to the adapter's repo module. Use the adapter modules (`Repo.SQLite`, ...) directly only in adapter-specific code and tests.
+
+## Operations
+
+- `AuthmkOAuthProvider.CLI` is `authmk_oauth_providerctl` (`config check`, `config show`, `migrate`, `health`, `version`). It runs with `bin/authmk_oauth_provider eval`, without starting the server, so it must work with the server stopped. In the single binary it is `authmk_oauth_provider ctl ...` (`AuthmkOAuthProvider.Standalone`). New commands go in `CLI`, with a test in `test/authmk_oauth_provider/cli_test.exs`.
+- Listeners: `[http]`, `[https]` (certificate files reloaded by `TLS.Reloader`), and `[management]` (`AuthmkOAuthProviderWeb.Management`: `/health/live`, `/health/ready`, `/metrics`). `X-Forwarded-*` is believed only from `[proxy] trusted` (`Plugs.TrustedProxies`); never read those headers anywhere else.
+- Telemetry: emit the server's own events through `AuthmkOAuthProvider.Telemetry` (it filters metadata to an allow-list), and add their metrics to `AuthmkOAuthProviderWeb.Telemetry.prometheus_metrics/0`. Metric labels must have a small, bounded set of values.
+- Logging: `[log] format` is `text` or `json`; each request's lines carry `request_id`. Request parameters are shown only if listed in `config :phoenix, :filter_parameters` (`config/config.exs`); add one there only if it can never hold a secret or personal data.
+- Releases: `MIX_ENV=prod mix release` (after `mix assets.deploy`) builds the release and a tarball; `scripts/package.sh` builds `.deb`/`.rpm` of it; `Containerfile` builds the image. The single binary is Burrito NG: `mise exec -- mix build.release.x86` / `build.release.aarch64` build it and its packages in `packaging/Containerfile.release` (podman or docker) into `release/`. Burrito NG has precompiled Erlang runtimes for exact OTP releases only, so the OTP version there must be one it has and must match `mise.toml`.
+- Never manage systemd services; unit files live in `rel/overlays/share/systemd/` and `packaging/standalone/`.
 
 ## Security
 
-- Security first, then performance. Read the roadmap's §6 before touching login, tokens, keys, or outbound HTTP.
+- Security first, then performance. Read the roadmap's §6 and `docs/security.md` before touching login, tokens, keys, listeners, or outbound HTTP, and update `docs/security.md` when the threat model changes.
 - Store tokens, codes, client secrets, and recovery codes hashed; encrypt signing keys and upstream secrets at rest.
 - Outbound HTTP uses Req, never follows redirects, and is protected against SSRF.
 - Never log or emit in telemetry any token, password, secret, or personal data.
@@ -89,7 +100,8 @@ The app's data lives in one database through Ecto. SQLite is the default; Postgr
 
 ## Checks
 
-- When you are done with all changes, run `mise exec -- mix lint` (format check, warnings as errors, `credo --strict`, compile-time xref cycles, dialyzer) and `mise exec -- mix test`, and fix what they report. Tests on PostgreSQL and MySQL come with the test harness in Phase 0.
+- When you are done with all changes, run `mise exec -- mix lint` (format check, warnings as errors, `credo --strict`, compile-time xref cycles, dialyzer, TypeScript) and `mise exec -- mix test`, and fix what they report. For database changes also run `TEST_DATABASE=postgres` and `TEST_DATABASE=mysql` (start the servers with `podman compose up -d`).
+- `mix setup` turns on `.githooks/pre-commit`, which runs `mix lint`.
 
 ## Project guidelines
 - Use the already included and available `:req` (`Req`) library for HTTP requests, **avoid** `:httpoison`, `:tesla`, and `:httpc`. Req is included by default and is the preferred HTTP client for Phoenix apps

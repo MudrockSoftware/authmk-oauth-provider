@@ -43,3 +43,14 @@ example
 
 # Dialyzer PLTs.
 /priv/plts/
+
+# Digested static files (mix phx.digest).
+/priv/static/*-????????????????????????????????.*
+/priv/static/**/*.gz
+
+# Release tarballs and packages (scripts/package.sh).
+/dist/
+
+# Single-binary builds (mix build.release.x86, build.release.aarch64).
+/release/
+/burrito_ng_out/

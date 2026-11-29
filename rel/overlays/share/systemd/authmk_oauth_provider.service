@@ -1,0 +1,66 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# authmk OAuth provider.
+#
+# Install the release in /opt/authmk_oauth_provider (the .deb and .rpm
+# packages do), then: systemctl enable --now authmk_oauth_provider
+[Unit]
+Description=authmk OAuth 2.1 and OpenID Connect provider
+After=network-online.target
+Wants=network-online.target
+# PostgreSQL or MySQL on this host, when used.
+After=postgresql.service mysql.service mariadb.service
+
+[Service]
+Type=exec
+User=authmk_oauth_provider
+Group=authmk_oauth_provider
+Environment=AUTHMK_OAUTH_PROVIDER_CONFIG=/etc/authmk_oauth_provider/config.toml
+Environment=RELEASE_DISTRIBUTION=none
+Environment=HOME=/var/lib/authmk_oauth_provider
+Environment=LANG=C.UTF-8
+ExecStartPre=/opt/authmk_oauth_provider/bin/authmk_oauth_providerctl config check
+ExecStart=/opt/authmk_oauth_provider/bin/authmk_oauth_provider start
+TimeoutStopSec=30
+Restart=on-failure
+RestartSec=5s
+LimitNOFILE=65536
+
+StateDirectory=authmk_oauth_provider
+StateDirectoryMode=0750
+ConfigurationDirectory=authmk_oauth_provider
+ConfigurationDirectoryMode=0750
+UMask=0077
+
+# For ports below 1024 ([http] or [https] port 80/443): uncomment both.
+# AmbientCapabilities=CAP_NET_BIND_SERVICE
+# CapabilityBoundingSet=CAP_NET_BIND_SERVICE
+CapabilityBoundingSet=
+
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+DevicePolicy=closed
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+ProcSubset=pid
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+RemoveIPC=yes
+LockPersonality=yes
+# The BEAM JIT maps code memory executable.
+MemoryDenyWriteExecute=no
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM
+
+[Install]
+WantedBy=multi-user.target

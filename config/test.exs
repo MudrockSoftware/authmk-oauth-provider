@@ -1,8 +1,18 @@
 import Config
 
-# The test config file. Tests that use the database start their own
-# SQLite database (AuthmkOAuthProvider.DataCase).
-config :authmk_oauth_provider, config_path: Path.expand("test.toml", __DIR__)
+# The test config file: test.toml (SQLite), or test.postgres.toml /
+# test.mysql.toml with TEST_DATABASE=postgres or mysql (servers in
+# compose.yml). Tests that use the database start a database of their own
+# on the same adapter (AuthmkOAuthProvider.DataCase).
+config_file =
+  case System.get_env("TEST_DATABASE", "sqlite") do
+    "sqlite" -> "test.toml"
+    "postgres" -> "test.postgres.toml"
+    "mysql" -> "test.mysql.toml"
+    other -> raise "TEST_DATABASE must be sqlite, postgres, or mysql, not #{inspect(other)}"
+  end
+
+config :authmk_oauth_provider, config_path: Path.expand(config_file, __DIR__)
 
 # We don't run a server during test.
 config :authmk_oauth_provider, AuthmkOAuthProviderWeb.Endpoint, server: false

@@ -1,0 +1,81 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Builds the single binary for one target (x86_64 or aarch64) with
+# Burrito NG, and its .deb and .rpm packages, and exports them. Run by
+# `mix build.release.x86` and `mix build.release.aarch64`:
+#
+#   podman build -f packaging/Containerfile.release --build-arg TARGET=x86_64 \
+#     --output type=local,dest=release .
+#
+# Both targets build on an x86_64 build stage: Burrito NG fetches a
+# precompiled Erlang runtime (built against musl) for the target, Rust
+# builds its wrapper, and a musl cross compiler (cross-tools/musl-cross,
+# made for x86_64 hosts only) the NIFs (SQLite, Argon2). On an aarch64
+# host the build stage runs emulated, which needs qemu-user (binfmt).
+#
+# Burrito NG's precompiled runtimes exist for exact OTP releases only:
+# OTP_VERSION must be one it has (29.1, not 29.1.2), and match mise.toml.
+
+ARG ELIXIR_VERSION=1.20.4
+ARG OTP_VERSION=29.1
+ARG DEBIAN_VERSION=trixie-20260918-slim
+ARG BUN_VERSION=1.4.5
+
+FROM docker.io/oven/bun:${BUN_VERSION} AS bun
+
+FROM --platform=linux/amd64 docker.io/hexpm/elixir:${ELIXIR_VERSION}-erlang-${OTP_VERSION}-debian-${DEBIAN_VERSION} AS build
+
+# Rust and the musl cross compilers as Burrito NG requires them, and nfpm
+# for the packages.
+ARG RUST_VERSION=1.99.1
+ARG MUSL_CROSS_VERSION=20261001
+ARG MUSL_CROSS_SHA256_X86_64=faeaf3c7c377cb4351490988d9a1c8fed7d403a5b8066e5103af5d4dd96450fe
+ARG MUSL_CROSS_SHA256_AARCH64=7bf54ef24ecbca3f418e6b74ddc055e3a23b2cbf31ffc0b9a25775189df344ad
+ARG NFPM_VERSION=2.48.0
+
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends build-essential git ca-certificates curl xz-utils \
+ && rm -rf /var/lib/apt/lists/*
+
+ENV RUSTUP_HOME=/opt/rustup CARGO_HOME=/opt/cargo
+ENV PATH=/opt/cargo/bin:/opt/x-tools/x86_64-unknown-linux-musl/bin:/opt/x-tools/aarch64-unknown-linux-musl/bin:$PATH
+
+RUN curl -fsSL https://sh.rustup.rs \
+    | sh -s -- -y --no-modify-path --profile minimal --default-toolchain "${RUST_VERSION}" \
+ && rustup target add x86_64-unknown-linux-musl aarch64-unknown-linux-musl \
+ && mkdir -p /opt/x-tools \
+ && for t in x86_64:${MUSL_CROSS_SHA256_X86_64} aarch64:${MUSL_CROSS_SHA256_AARCH64}; do \
+      cpu=${t%%:*}; sum=${t#*:}; file="/tmp/${cpu}-musl.tar.xz"; \
+      curl -fsSL -o "$file" "https://github.com/cross-tools/musl-cross/releases/download/${MUSL_CROSS_VERSION}/${cpu}-unknown-linux-musl.tar.xz" \
+      && echo "${sum}  ${file}" | sha256sum -c - \
+      && tar -xJf "$file" -C /opt/x-tools && rm "$file" || exit 1; \
+    done \
+ && curl -fsSL "https://github.com/goreleaser/nfpm/releases/download/v${NFPM_VERSION}/nfpm_${NFPM_VERSION}_Linux_x86_64.tar.gz" \
+    | tar -xz -C /usr/local/bin nfpm
+
+COPY --from=bun /usr/local/bin/bun /usr/local/bin/bun
+
+WORKDIR /build
+ENV MIX_ENV=prod
+RUN mix local.hex --force && mix local.rebar --force
+
+COPY mix.exs mix.lock ./
+RUN mix deps.get --only prod && mix deps.compile
+
+COPY config config
+COPY lib lib
+COPY priv priv
+COPY rel rel
+COPY assets assets
+COPY packaging packaging
+COPY config.example.toml ./
+
+# The assets are built before the release is wrapped.
+RUN mix compile && mix assets.setup && mix assets.deploy
+
+ARG TARGET
+RUN case "$TARGET" in x86_64|aarch64) ;; *) echo "TARGET must be x86_64 or aarch64" >&2; exit 64 ;; esac \
+ && BURRITO_NG_TARGET="linux_${TARGET}" mix release --overwrite \
+ && packaging/standalone/package.sh "$TARGET" /out
+
+FROM scratch
+COPY --from=build /out/ /

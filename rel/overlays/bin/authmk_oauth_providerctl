@@ -1,0 +1,8 @@
+#!/bin/sh
+# SPDX-License-Identifier: AGPL-3.0-only
+# Admin command line: runs AuthmkOAuthProvider.CLI without starting the
+# server. See `authmk_oauth_providerctl help`.
+set -e
+SELF=$(readlink -f "$0")
+BIN_DIR=$(dirname "$SELF")
+exec "$BIN_DIR/authmk_oauth_provider" eval "AuthmkOAuthProvider.CLI.main(System.argv())" "$@"

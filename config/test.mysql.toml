@@ -1,0 +1,19 @@
+# Test settings on MySQL (TEST_DATABASE=mysql; compose.yml).
+# Each test creates and drops a database of its own on this server.
+
+[server]
+public_url = "http://localhost:4002"
+secret_key_base = "BsucQeKtTSpq42fLt7S4Y5mt5wAw4DBG+On9GbNV8K0TYeC/tH0ORrB/EKI0GPsB+GoGjtQK+fKw4LUNKvdMvQ=="
+
+[http]
+ip = "127.0.0.1"
+port = 4002
+
+[database]
+adapter = "mysql"
+# The server in compose.yml (CI publishes the same port).
+url = "mysql://root:authmk@127.0.0.1:53306/authmk_test"
+pool_size = 2
+
+[log]
+level = "warning"

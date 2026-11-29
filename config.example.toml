@@ -19,9 +19,38 @@ public_url = "http://localhost:4000"
 # secret_key_base = "..."
 secret_key_base_file = "/etc/authmk_oauth_provider/secret_key_base"
 
+# Plain HTTP. Behind a reverse proxy that terminates TLS, this is the
+# only listener needed; set [proxy] trusted to the proxy's address.
 [http]
+enabled = true
 ip = "127.0.0.1"
 port = 4000
+
+# HTTPS, served by the server itself.
+[https]
+enabled = false
+ip = "127.0.0.1"
+port = 4443
+# PEM files: the certificate followed by its intermediates, and its
+# unencrypted private key (RSA, EC, or Ed25519). Required when enabled.
+# certificate_file = "/etc/authmk_oauth_provider/tls/fullchain.pem"
+# key_file = "/etc/authmk_oauth_provider/tls/privkey.pem"
+# How often to look for renewed files. New connections use them without
+# a restart.
+reload_interval = "1m"
+
+[proxy]
+# Reverse proxies (addresses or networks) whose X-Forwarded-For, -Proto,
+# -Host, and -Port headers are believed. From anyone else those headers
+# are ignored and removed. Example: ["127.0.0.1", "10.0.0.0/8"]
+trusted = []
+
+# Health checks (/health/live, /health/ready) and Prometheus metrics
+# (/metrics). No authentication: keep this on a private address.
+[management]
+enabled = true
+ip = "127.0.0.1"
+port = 9000
 
 [database]
 # "sqlite", "postgres", or "mysql". The database is created and migrated
@@ -33,6 +62,7 @@ path = "/var/lib/authmk_oauth_provider/data.db"
 # PostgreSQL and MySQL only (required for them), for example
 # "postgres://user:password@localhost/authmk_oauth_provider".
 # url_env = "DATABASE_URL"
+# At least 2 for PostgreSQL and MySQL (migrations use two connections).
 pool_size = 10
 # PostgreSQL and MySQL only: use TLS and verify the server's certificate.
 ssl = false
@@ -43,3 +73,5 @@ timeout = "15s"
 # "emergency", "alert", "critical", "error", "warning", "notice", "info",
 # or "debug".
 level = "info"
+# "text", or "json" for one JSON object per line.
+format = "text"

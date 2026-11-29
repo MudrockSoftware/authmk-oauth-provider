@@ -1,19 +1,30 @@
 defmodule AuthmkOAuthProviderWeb.Endpoint do
   use Phoenix.Endpoint, otp_app: :authmk_oauth_provider
 
-  # The session will be stored in the cookie and signed,
-  # this means its contents can be read but not tampered with.
-  # Set :encryption_salt if you would also like to encrypt it.
+  # The session is stored in a signed cookie: it can be read but not
+  # changed. The cookie is Secure when the public URL is https.
   @session_options [
     store: :cookie,
     key: "_authmk_oauth_provider_key",
     signing_salt: "C8329teA",
-    same_site: "Lax"
+    same_site: "Lax",
+    http_only: true
   ]
 
+  @doc "The session options, with `secure` set from `[server] public_url`."
+  @spec session_options() :: keyword()
+  def session_options do
+    https? = String.starts_with?(AuthmkOAuthProvider.Config.get().server.public_url, "https:")
+    Keyword.put(@session_options, :secure, https?)
+  end
+
   socket "/live", Phoenix.LiveView.Socket,
-    websocket: [connect_info: [session: @session_options]],
-    longpoll: [connect_info: [session: @session_options]]
+    websocket: [connect_info: [session: {__MODULE__, :session_options, []}]],
+    longpoll: [connect_info: [session: {__MODULE__, :session_options, []}]]
+
+  # First, so everything after sees the client's real address and scheme.
+  plug AuthmkOAuthProviderWeb.Plugs.TrustedProxies
+  plug AuthmkOAuthProviderWeb.Plugs.ForceHTTPS
 
   # Serve at "/" the static files from "priv/static" directory.
   #
@@ -49,6 +60,23 @@ defmodule AuthmkOAuthProviderWeb.Endpoint do
 
   plug Plug.MethodOverride
   plug Plug.Head
-  plug Plug.Session, @session_options
+  plug :session
   plug AuthmkOAuthProviderWeb.Router
+
+  # Plug.Session's options depend on the config, so they are built at run
+  # time, once.
+  defp session(conn, _opts) do
+    opts =
+      case :persistent_term.get({__MODULE__, :session}, nil) do
+        nil ->
+          opts = Plug.Session.init(session_options())
+          :persistent_term.put({__MODULE__, :session}, opts)
+          opts
+
+        opts ->
+          opts
+      end
+
+    Plug.Session.call(conn, opts)
+  end
 end

@@ -1,0 +1,51 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# .deb and .rpm packages of a release, built by scripts/package.sh with
+# nfpm (https://nfpm.goreleaser.com). The release bundles the Erlang
+# runtime, so the package needs only OpenSSL and ncurses from the system,
+# and is built on (and for) the distribution release it runs on.
+name: authmk-oauth-provider
+arch: ${ARCH}
+platform: linux
+version: ${VERSION}
+section: net
+priority: optional
+# Set to a real "Name <email>" before publishing packages.
+maintainer: authmk OAuth provider maintainers
+description: |
+  An OAuth 2.1 and OpenID Connect identity provider built on authmk.
+homepage: https://github.com/MudrockSoftware/authmk
+license: AGPL-3.0
+
+contents:
+  - src: ${RELEASE_DIR}/
+    dst: /opt/authmk_oauth_provider/
+  - src: rel/overlays/share/systemd/authmk_oauth_provider.service
+    dst: /usr/lib/systemd/system/authmk_oauth_provider.service
+  - src: rel/overlays/share/systemd/authmk_oauth_provider-sysusers.conf
+    dst: /usr/lib/sysusers.d/authmk_oauth_provider.conf
+  - src: rel/overlays/share/systemd/authmk_oauth_provider-tmpfiles.conf
+    dst: /usr/lib/tmpfiles.d/authmk_oauth_provider.conf
+  - src: config.example.toml
+    dst: /etc/authmk_oauth_provider/config.toml
+    type: config|noreplace
+    file_info:
+      mode: 0640
+  - src: /opt/authmk_oauth_provider/bin/authmk_oauth_providerctl
+    dst: /usr/bin/authmk_oauth_providerctl
+    type: symlink
+
+scripts:
+  postinstall: packaging/postinstall.sh
+  preremove: packaging/preremove.sh
+
+overrides:
+  deb:
+    depends:
+      - libssl3 | libssl3t64
+      - libtinfo6
+      - ca-certificates
+  rpm:
+    depends:
+      - openssl-libs
+      - ncurses-libs
+      - ca-certificates

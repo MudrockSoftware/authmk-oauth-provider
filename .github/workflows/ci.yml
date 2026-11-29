@@ -1,0 +1,244 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+name: CI
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+
+permissions:
+  contents: read
+
+# Versions as in mise.toml.
+env:
+  OTP_VERSION: "29.1"
+  ELIXIR_VERSION: "1.20"
+  BUN_VERSION: "1.4.5"
+
+jobs:
+  lint:
+    name: Lint, Dialyzer, and TypeScript
+    runs-on: ubuntu-latest
+    env:
+      MIX_ENV: test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: erlef/setup-beam@v1
+        with:
+          otp-version: ${{ env.OTP_VERSION }}
+          elixir-version: ${{ env.ELIXIR_VERSION }}
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: ${{ env.BUN_VERSION }}
+      - uses: actions/cache@v4
+        with:
+          path: |
+            deps
+            _build
+            priv/plts
+          key: lint-${{ runner.os }}-${{ hashFiles('mix.lock') }}
+          restore-keys: lint-${{ runner.os }}-
+      - run: mix deps.get
+      - run: mix deps.unlock --check-unused
+      - run: mix hex.audit
+      - name: npm packages (frozen lockfile, minimumReleaseAge from bunfig.toml)
+        run: bun install --frozen-lockfile
+        working-directory: assets
+      - run: mix lint
+
+  test:
+    name: Tests on ${{ matrix.database }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        database: [sqlite, postgres, mysql]
+    env:
+      MIX_ENV: test
+      TEST_DATABASE: ${{ matrix.database }}
+    # The ports and credentials of compose.yml (config/test.*.toml).
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_USER: authmk
+          POSTGRES_PASSWORD: authmk
+          POSTGRES_DB: authmk_test
+        ports: ["55432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U authmk" --health-interval 5s --health-retries 20
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: authmk
+          MYSQL_DATABASE: authmk_test
+        ports: ["53306:3306"]
+        options: >-
+          --health-cmd "mysqladmin ping -h 127.0.0.1 -pauthmk" --health-interval 5s --health-retries 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: erlef/setup-beam@v1
+        with:
+          otp-version: ${{ env.OTP_VERSION }}
+          elixir-version: ${{ env.ELIXIR_VERSION }}
+      - uses: actions/cache@v4
+        with:
+          path: |
+            deps
+            _build
+          key: test-${{ runner.os }}-${{ hashFiles('mix.lock') }}
+          restore-keys: test-${{ runner.os }}-
+      - run: mix deps.get
+      # Add --cover on SQLite once coverage reaches the 85% threshold in
+      # mix.exs (ROADMAP Phase 0, "Checks").
+      - run: mix test
+
+  release:
+    name: Release smoke test
+    runs-on: ubuntu-latest
+    env:
+      MIX_ENV: prod
+    steps:
+      - uses: actions/checkout@v4
+      - uses: erlef/setup-beam@v1
+        with:
+          otp-version: ${{ env.OTP_VERSION }}
+          elixir-version: ${{ env.ELIXIR_VERSION }}
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: ${{ env.BUN_VERSION }}
+      - run: mix deps.get --only prod
+      - run: mix compile
+      - run: mix assets.setup
+      - run: mix assets.deploy
+      - run: mix release
+      - name: config check on the example file
+        run: |
+          sudo install -d /etc/authmk_oauth_provider
+          head -c 64 /dev/urandom | base64 -w0 | sudo tee /etc/authmk_oauth_provider/secret_key_base >/dev/null
+          sudo chmod 0644 /etc/authmk_oauth_provider/secret_key_base
+          _build/prod/rel/authmk_oauth_provider/bin/authmk_oauth_providerctl \
+            config check _build/prod/rel/authmk_oauth_provider/etc/config.toml.example
+      - name: The server starts and reports ready
+        run: |
+          export AUTHMK_OAUTH_PROVIDER_CONFIG=$PWD/smoke.toml
+          printf '[server]\nsecret_key_base_file = "/etc/authmk_oauth_provider/secret_key_base"\n[database]\npath = "smoke.db"\n' > smoke.toml
+          rel=_build/prod/rel/authmk_oauth_provider
+          $rel/bin/authmk_oauth_provider start > server.log 2>&1 &
+          for i in $(seq 1 30); do $rel/bin/authmk_oauth_providerctl health && break; sleep 1; done
+          $rel/bin/authmk_oauth_providerctl health
+          curl -fsS http://127.0.0.1:4000/ >/dev/null
+      - name: Server log
+        if: failure()
+        run: cat server.log
+
+  # The single binaries and their .deb and .rpm packages, for each
+  # architecture (mix build.release.x86 and build.release.aarch64).
+  binaries:
+    name: Build ${{ matrix.target }} binary and packages
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [lint, test, release]
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          - target: x86_64
+            task: build.release.x86
+          - target: aarch64
+            task: build.release.aarch64
+    env:
+      MIX_ENV: dev
+    steps:
+      - uses: actions/checkout@v4
+      - name: The tag matches the version in mix.exs
+        run: |
+          version=$(grep -m1 'version:' mix.exs | sed 's/.*"\(.*\)".*/\1/')
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::tag $GITHUB_REF_NAME, but mix.exs says $version"
+            exit 1
+          fi
+      - uses: erlef/setup-beam@v1
+        with:
+          otp-version: ${{ env.OTP_VERSION }}
+          elixir-version: ${{ env.ELIXIR_VERSION }}
+      - uses: docker/setup-buildx-action@v3
+      - run: mix deps.get
+      # Builds in packaging/Containerfile.release; both targets build on x86_64.
+      - run: mix ${{ matrix.task }} --engine docker
+      - name: Checksums
+        run: cd release && sha256sum -c *.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: authmk_oauth_provider-${{ matrix.target }}
+          path: release/
+          if-no-files-found: error
+
+  # Runs what was built on its own architecture: the binary, and the .deb
+  # installed as on a server.
+  smoke:
+    name: Smoke test ${{ matrix.target }}
+    needs: binaries
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      matrix:
+        include:
+          - target: x86_64
+            runner: ubuntu-latest
+          - target: aarch64
+            runner: ubuntu-24.04-arm
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: authmk_oauth_provider-${{ matrix.target }}
+          path: release
+      - name: The binary runs
+        run: |
+          chmod +x release/authmk_oauth_provider-*-linux-${{ matrix.target }}
+          release/authmk_oauth_provider-*-linux-${{ matrix.target }} version
+      - name: The .deb installs, and its commands run
+        run: |
+          sudo apt-get install -y ./release/authmk-oauth-provider_*.deb
+          authmk_oauth_providerctl version
+          sudo authmk_oauth_providerctl config check
+      - name: The service starts and reports ready under systemd
+        run: |
+          sudo systemctl start authmk_oauth_provider
+          for i in $(seq 1 30); do sudo authmk_oauth_providerctl health 2>/dev/null && break; sleep 1; done
+          sudo authmk_oauth_providerctl health
+          sudo systemctl stop authmk_oauth_provider
+      - name: Service logs
+        if: failure()
+        run: sudo journalctl -u authmk_oauth_provider --no-pager -n 200
+      - name: The .deb uninstalls
+        run: |
+          sudo apt-get remove -y authmk-oauth-provider
+          test ! -e /usr/lib/authmk_oauth_provider/.burrito_ng
+
+  # A GitHub release of the tag, with the binaries, packages, and sums.
+  publish:
+    name: Publish the GitHub release
+    needs: smoke
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: authmk_oauth_provider-*
+          path: release
+          merge-multiple: true
+      - name: Checksums
+        run: |
+          cd release
+          sha256sum -c *.sha256
+          cat *.sha256 > SHA256SUMS
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          case "$GITHUB_REF_NAME" in *-*) prerelease=--prerelease ;; *) prerelease= ;; esac
+          gh release create "$GITHUB_REF_NAME" release/* \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "authmk OAuth provider ${GITHUB_REF_NAME#v}" \
+            --generate-notes $prerelease

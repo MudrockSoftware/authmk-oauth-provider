@@ -1,0 +1,31 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# PostgreSQL and MySQL for running the tests on every adapter locally:
+#
+#   podman compose up -d        (or docker compose)
+#   TEST_DATABASE=postgres mise exec -- mix test
+#   TEST_DATABASE=mysql mise exec -- mix test
+#   podman compose down
+#
+# Test-only credentials, published on loopback ports that do not clash
+# with a database already running on the host.
+services:
+  postgres:
+    image: docker.io/library/postgres:18-alpine
+    environment:
+      POSTGRES_USER: authmk
+      POSTGRES_PASSWORD: authmk
+      POSTGRES_DB: authmk_test
+    ports:
+      - "127.0.0.1:55432:5432"
+    tmpfs:
+      - /var/lib/postgresql
+
+  mysql:
+    image: docker.io/library/mysql:8.4
+    environment:
+      MYSQL_ROOT_PASSWORD: authmk
+      MYSQL_DATABASE: authmk_test
+    ports:
+      - "127.0.0.1:53306:3306"
+    tmpfs:
+      - /var/lib/mysql

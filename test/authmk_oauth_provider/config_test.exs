@@ -8,6 +8,8 @@ defmodule AuthmkOAuthProvider.ConfigTest do
 
   defp parse(toml), do: Config.parse(toml, "/srv/app")
 
+  defp with_secret(toml), do: ~s([server]\nsecret_key_base = "#{@secret}"\n) <> toml
+
   defp messages({:error, errors}), do: Enum.map(errors, &Exception.message/1)
 
   describe "parse/2" do
@@ -15,7 +17,11 @@ defmodule AuthmkOAuthProvider.ConfigTest do
       assert {:ok, config} = parse(~s([server]\nsecret_key_base = "#{@secret}"))
 
       assert config.server.public_url == "http://localhost:4000"
-      assert config.http == %{ip: {127, 0, 0, 1}, port: 4000}
+      assert config.http == %{enabled: true, ip: {127, 0, 0, 1}, port: 4000}
+      assert config.https.enabled == false
+      assert config.proxy.trusted == []
+      assert config.management == %{enabled: true, ip: {127, 0, 0, 1}, port: 9000}
+      assert config.log.format == :text
 
       assert %{adapter: :sqlite, path: "/var/lib/authmk_oauth_provider/data.db", url: nil} =
                config.database
@@ -45,7 +51,7 @@ defmodule AuthmkOAuthProvider.ConfigTest do
 
       assert {:ok, config} = parse(toml)
       assert config.server.public_url == "https://id.example.com"
-      assert config.http == %{ip: {0, 0, 0, 0, 0, 0, 0, 0}, port: 8080}
+      assert config.http == %{enabled: true, ip: {0, 0, 0, 0, 0, 0, 0, 0}, port: 8080}
       assert config.database.path == "/srv/app/data/app.db"
       assert config.database.pool_size == 3
       assert config.database.timeout == 120_000
@@ -95,6 +101,106 @@ defmodule AuthmkOAuthProvider.ConfigTest do
       toml = ~s([server]\nsecret_key_base = "#{@secret}"\n[database]\nadapter = "postgres")
       assert messages(parse(toml)) == ["database.url: is required for postgres"]
     end
+
+    test "needs two connections for PostgreSQL and MySQL migrations" do
+      toml =
+        with_secret(~s([database]\nadapter = "mysql"\nurl = "mysql://u:p@db/app"\npool_size = 1))
+
+      assert messages(parse(toml)) == ["database.pool_size: must be at least 2 for mysql"]
+    end
+  end
+
+  describe "listeners" do
+    test "read trusted proxies as networks" do
+      toml = with_secret(~s([proxy]\ntrusted = ["10.0.0.0/8", "::1"]))
+      assert {:ok, config} = parse(toml)
+
+      assert Enum.map(config.proxy.trusted, &AuthmkOAuthProvider.CIDR.to_string/1) ==
+               ["10.0.0.0/8", "::1/128"]
+
+      assert messages(parse(with_secret(~s([proxy]\ntrusted = ["10.0.0.0/33", "x"])))) == [
+               ~s(proxy.trusted.0: expected an address or network such as "10.0.0.0/8", got "10.0.0.0/33"),
+               ~s(proxy.trusted.1: expected an address or network such as "10.0.0.0/8", got "x")
+             ]
+    end
+
+    test "need http or https" do
+      assert messages(parse(with_secret("[http]\nenabled = false"))) ==
+               ["http.enabled: http or https must be enabled"]
+    end
+
+    test "cannot share a port" do
+      toml = with_secret(~s([http]\nip = "0.0.0.0"\nport = 9000))
+      assert messages(parse(toml)) == ["management.port: 9000 is already used by [http]"]
+
+      toml = with_secret(~s([http]\nip = "127.0.0.2"\nport = 9000))
+      assert {:ok, _config} = parse(toml)
+    end
+
+    test "https needs a certificate and key" do
+      assert messages(parse(with_secret("[https]\nenabled = true"))) == [
+               "https.certificate_file: is required when https is enabled",
+               "https.key_file: is required when https is enabled"
+             ]
+    end
+
+    @tag :tmp_dir
+    test "https checks the certificate and key", %{tmp_dir: dir} do
+      {cert, key} = AuthmkOAuthProvider.TLSHelpers.write_pair(dir)
+
+      toml =
+        with_secret(
+          ~s([https]\nenabled = true\ncertificate_file = "#{cert}"\nkey_file = "#{key}")
+        )
+
+      assert {:ok, config} = parse(toml)
+      assert config.https.reload_interval == 60_000
+
+      {_cert, other_key} = AuthmkOAuthProvider.TLSHelpers.write_pair(Path.join(dir, "other"))
+
+      toml =
+        with_secret(
+          ~s([https]\nenabled = true\ncertificate_file = "#{cert}"\nkey_file = "#{other_key}")
+        )
+
+      assert [message] = messages(parse(toml))
+      assert message =~ "https: #{other_key} is not the key of the certificate"
+    end
+  end
+
+  describe "dump/1" do
+    @tag :tmp_dir
+    test "prints every setting, and can be read back", %{tmp_dir: dir} do
+      path = Path.join(dir, "secret")
+      File.write!(path, @secret)
+
+      toml = """
+      [server]
+      secret_key_base_file = "#{path}"
+
+      [proxy]
+      trusted = ["10.0.0.0/8"]
+
+      [database]
+      timeout = "90s"
+      """
+
+      assert {:ok, config} = parse(toml)
+      dump = Config.dump(config)
+
+      assert dump =~ ~s(secret_key_base_file = "#{path}")
+      assert dump =~ ~s(trusted = ["10.0.0.0/8"])
+      assert dump =~ ~s(timeout = "90s")
+      assert dump =~ ~s(level = "info")
+      assert Config.parse(dump, "/srv/app") == {:ok, config}
+    end
+
+    test "redacts inline secrets" do
+      assert {:ok, config} = parse(~s([server]\nsecret_key_base = "#{@secret}"))
+      dump = Config.dump(config)
+      refute dump =~ @secret
+      assert dump =~ ~s(secret_key_base = "<redacted>")
+    end
   end
 
   describe "secrets" do
@@ -143,7 +249,7 @@ defmodule AuthmkOAuthProvider.ConfigTest do
     end
   end
 
-  test "the example file and the dev and test files are valid" do
+  test "the example, dev, test, and container files are valid" do
     root = Path.expand("../..", __DIR__)
     System.put_env("AUTHMK_OAUTH_PROVIDER_EXAMPLE_SECRET", @secret)
     on_exit(fn -> System.delete_env("AUTHMK_OAUTH_PROVIDER_EXAMPLE_SECRET") end)
@@ -160,5 +266,11 @@ defmodule AuthmkOAuthProvider.ConfigTest do
     assert {:ok, _config} = Config.parse(example, root)
     assert {:ok, _config} = Config.load(Path.join(root, "config/dev.toml"))
     assert {:ok, _config} = Config.load(Path.join(root, "config/test.toml"))
+    assert {:ok, _config} = Config.load(Path.join(root, "config/test.postgres.toml"))
+    assert {:ok, _config} = Config.load(Path.join(root, "config/test.mysql.toml"))
+
+    System.put_env("SECRET_KEY_BASE", @secret)
+    on_exit(fn -> System.delete_env("SECRET_KEY_BASE") end)
+    assert {:ok, _config} = Config.load(Path.join(root, "packaging/container.toml"))
   end
 end

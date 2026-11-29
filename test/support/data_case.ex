@@ -2,12 +2,15 @@ defmodule AuthmkOAuthProvider.DataCase do
   @moduledoc """
   The setup for tests that use the database.
 
-  Each test gets its own SQLite database file, migrated from empty, and
-  the test process is pointed at it with `Repo.put_dynamic_repo/1`. Tests
-  can therefore run with `async: true`.
+  Each test gets its own database, migrated from empty: a SQLite file, or
+  with `TEST_DATABASE=postgres` or `mysql`, a database on that server
+  (`compose.yml`). The test process is pointed at it with
+  `Repo.put_dynamic_repo/1`, so tests can run with `async: true`.
   """
 
   use ExUnit.CaseTemplate
+
+  alias AuthmkOAuthProvider.Config.Secret
 
   using do
     quote do
@@ -25,19 +28,14 @@ defmodule AuthmkOAuthProvider.DataCase do
   end
 
   @doc """
-  Starts a migrated SQLite database for the test and selects it for the
-  test process. Returns `%{repo: pid}`.
+  Starts a migrated database for the test, on the adapter the test config
+  names, and selects it for the test process. Returns `%{repo: pid}`.
+
+  SQLite gets a new file; PostgreSQL and MySQL a new database on the
+  configured server, dropped when the test ends.
   """
   def setup_database(_tags) do
-    dir = Path.join([File.cwd!(), "tmp", "test", "db-#{System.unique_integer([:positive])}"])
-    File.rm_rf!(dir)
-
-    config = %{
-      adapter: :sqlite,
-      path: Path.join(dir, "test.db"),
-      pool_size: 1,
-      timeout: 15_000
-    }
+    config = test_database(AuthmkOAuthProvider.Config.get().database)
 
     pid =
       start_supervised!(%{
@@ -47,8 +45,28 @@ defmodule AuthmkOAuthProvider.DataCase do
       })
 
     AuthmkOAuthProvider.Repo.put_dynamic_repo(pid)
-    on_exit(fn -> File.rm_rf(dir) end)
     %{repo: pid}
+  end
+
+  defp test_database(%{adapter: :sqlite}) do
+    dir = Path.join([File.cwd!(), "tmp", "test", "db-#{System.unique_integer([:positive])}"])
+    File.rm_rf!(dir)
+    on_exit(fn -> File.rm_rf(dir) end)
+    %{adapter: :sqlite, path: Path.join(dir, "test.db"), pool_size: 1, timeout: 15_000}
+  end
+
+  defp test_database(%{adapter: adapter, url: url} = config) do
+    name = "authmk_test_#{System.unique_integer([:positive])}"
+    url = %{URI.parse(Secret.value(url)) | path: "/" <> name} |> URI.to_string()
+    adapter_module = AuthmkOAuthProvider.Repo.module(adapter).__adapter__()
+    options = Ecto.Repo.Supervisor.parse_url(url)
+
+    :ok = adapter_module.storage_up(options)
+    # Runs after the test's repo has stopped.
+    on_exit(fn -> adapter_module.storage_down(options) end)
+
+    # Migrations need two connections on these adapters.
+    %{config | url: %Secret{value: url, source: :inline}, pool_size: 2}
   end
 
   @doc """

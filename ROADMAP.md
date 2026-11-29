@@ -106,7 +106,7 @@ Each phase has a "Definition of Done". A phase is not finished until its tests p
 
 ### Phase 0 — Foundations
 
-- [ ] License: AGPL-3.0 `LICENSE` file and `licenses: ["AGPL-3.0"]` in `mix.exs` (done); SPDX header policy (to do)
+- [x] License: AGPL-3.0 `LICENSE` file and `licenses: ["AGPL-3.0"]` in `mix.exs`; SPDX headers on files that travel on their own (scripts, units, Containerfiles, packaging, CI), as AGENTS.md describes
 - [x] Toolchain through mise (`mise.toml`: erlang, elixir, bun); every command runs as `mise exec -- ...`
 - [x] JavaScript packages from npm through Bun: `assets/package.json` and `bun.lock` for `phoenix`, `phoenix_html`, `phoenix_live_view`, `topbar`, `daisyui`, `lucide-static`, `@fontsource-variable/inter`, `esbuild`, `@tailwindcss/cli`, and `typescript`; front-end code in strict TypeScript, type-checked in `mix lint`; `bunfig.toml` with `minimumReleaseAge = 259200` (3 days); drop the `:heroicons` and `:daisyui` GitHub deps, the vendored copies, and the `:esbuild`/`:tailwind` binary downloaders; npm `phoenix*` versions pinned to the `mix.lock` versions
 - [x] Add `authmk` as a dependency (Hex release; `AUTHMK_PATH=../authmk` builds against a local checkout for framework work)
@@ -119,16 +119,16 @@ Each phase has a "Definition of Done". A phase is not finished until its tests p
 - [ ] Self-migration: compiled migration modules in `lib/`, registered in a versioned list, run by `Ecto.Migrator` before the endpoint starts, and startup fails with a clear error if migration fails (done; no tables yet); authmk's tables migrated the same way (to do, A2)
 - [x] SQLite setup: WAL mode, `0600` file permissions, directory creation
 - [ ] Supervision order: config → logging → repo and migrations → authmk → endpoint (done except authmk, which is not started yet)
-- [ ] CLI (`<name>ctl`, running through `bin/<name> eval` so it works with the server stopped): `config check`, `config show` (secrets redacted), `migrate`, `version`
-- [ ] Listener settings: HTTP/HTTPS, TLS certificates with reload, proxy headers (`X-Forwarded-*` from trusted proxies only), hostname/frontend URL and separate admin URL
-- [ ] Health (`/health/live`, `/health/ready`) and Prometheus metrics on a separate management listener
-- [ ] Logging: structured, request IDs, no tokens, passwords, or secrets ever
-- [ ] Telemetry events defined from day one (login, token, admin, database)
-- [ ] Checks: `mix lint` (format, warnings as errors, `credo --strict`, compile-time xref cycles, dialyzer) (done); 85% coverage threshold (configured in `mix.exs`, not met yet: the generator's components and the PostgreSQL and MySQL repos are untested); a working `.githooks/pre-commit` set up by `mix setup` (to do)
-- [ ] Test harness: one migrated SQLite database per test (done); opt-in PostgreSQL and MySQL tags, `compose.yml` with PostgreSQL and MySQL for local runs (to do)
-- [ ] CI: lint, tests on SQLite, PostgreSQL, and MySQL, `bun install --frozen-lockfile`, `config check` on the example file
-- [ ] Release: `mix release`, single binary with `burrito_ng`, `Containerfile`, `.deb`/`.rpm` with nfpm, systemd unit, sysusers and tmpfiles files
-- [ ] Security model document: threat model, secret handling, key storage, privileges
+- [x] CLI (`<name>ctl`, running through `bin/<name> eval` so it works with the server stopped; `<name> ctl` in the single binary): `config check`, `config show` (secrets redacted), `migrate`, `health`, `version`
+- [x] Listener settings: HTTP and HTTPS (`[http]`, `[https]`), TLS certificates reloaded without a restart, proxy headers (`X-Forwarded-*` from `[proxy] trusted` only, removed otherwise), the public URL (`[server] public_url`: HTTPS redirect, HSTS, `Secure` cookies); a separate admin URL comes with the admin console (Phase 5)
+- [x] Health (`/health/live`, `/health/ready`: database and endpoint) and Prometheus metrics (`/metrics`) on a separate management listener (`[management]`)
+- [x] Logging: text or JSON (`[log] format`), request IDs, request parameters filtered by an allow-list, no query logs, secrets redacted by `inspect`
+- [x] Telemetry events defined from day one (login, token, admin, TLS reload, database), with metadata filtered to an allow-list (`AuthmkOAuthProvider.Telemetry`), and their Prometheus metrics
+- [ ] Checks: `mix lint` (format, warnings as errors, `credo --strict`, compile-time xref cycles, dialyzer) (done); 85% coverage threshold (configured in `mix.exs`, not met yet: 72%, mostly the generator's components, which the base component set replaces; then CI runs `mix test --cover`); a working `.githooks/pre-commit` set up by `mix setup` (done)
+- [x] Test harness: one migrated database per test, on SQLite by default or on PostgreSQL or MySQL with `TEST_DATABASE` (a database per test), `compose.yml` with PostgreSQL and MySQL for local runs
+- [x] CI (`.github/workflows/ci.yml`): lint, `mix hex.audit`, tests on SQLite, PostgreSQL, and MySQL, `bun install --frozen-lockfile`, a release smoke test with `config check` on the example file; on tags, the single binaries and packages for x86_64 and aarch64, smoke-tested under systemd, published as a GitHub release
+- [x] Release: `mix release`, single binary with `burrito_ng` (`mix build.release.x86`, `build.release.aarch64`), `Containerfile`, `.deb`/`.rpm` with nfpm (of the release and of the binary), systemd unit, sysusers and tmpfiles files
+- [x] Security model document (`docs/security.md`): threat model, secret handling, key storage, privileges; `SECURITY.md` with the disclosure process
 
 **Done when:** the release binary starts against an empty SQLite, PostgreSQL, or MySQL database, migrates it, serves a page, and `config check` rejects a broken file with useful errors.
 

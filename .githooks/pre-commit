@@ -1,0 +1,9 @@
+#!/bin/sh
+# SPDX-License-Identifier: AGPL-3.0-only
+# Runs the checks CI runs before each commit: format, warnings, Credo,
+# xref cycles, Dialyzer, and the TypeScript check. Turned on by
+# `mix setup` (git config core.hooksPath .githooks). Skip once with
+# `git commit --no-verify`.
+set -e
+cd "$(git rev-parse --show-toplevel)"
+exec mise exec -- mix lint

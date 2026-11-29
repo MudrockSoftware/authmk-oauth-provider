@@ -18,9 +18,45 @@ defmodule AuthmkOAuthProvider.MixProject do
         plt_add_apps: [:mix, :ex_unit]
       ],
       test_coverage: [summary: [threshold: 85]],
+      releases: releases(),
       description: "An OAuth 2.1 and OpenID Connect identity provider built on authmk.",
       package: [licenses: ["AGPL-3.0"]]
     ]
+  end
+
+  # `MIX_ENV=prod mix release` (after `mix assets.deploy`): the release in
+  # _build/prod/rel/authmk_oauth_provider and a tarball next to it, for
+  # scripts/package.sh and the Containerfile.
+  #
+  # With BURRITO_NG_TARGET set (by `mix build.release.x86` and
+  # `build.release.aarch64`): a single executable for that target, in
+  # burrito_ng_out/ (see AuthmkOAuthProvider.Standalone).
+  defp releases do
+    [
+      authmk_oauth_provider: [
+        include_executables_for: [:unix],
+        steps: release_steps(),
+        burrito_ng: [
+          targets: [
+            linux_x86_64: [os: :linux, cpu: :x86_64],
+            linux_aarch64: [os: :linux, cpu: :aarch64]
+          ]
+        ]
+      ]
+    ]
+  end
+
+  defp release_steps do
+    if System.get_env("BURRITO_NG_TARGET"),
+      do: [:assemble, &BurritoNg.wrap/1],
+      else: [:assemble, &copy_example_config/1, :tar]
+  end
+
+  defp copy_example_config(release) do
+    dir = Path.join(release.path, "etc")
+    File.mkdir_p!(dir)
+    File.cp!("config.example.toml", Path.join(dir, "config.toml.example"))
+    release
   end
 
   # Configuration for the OTP application.
@@ -35,12 +71,14 @@ defmodule AuthmkOAuthProvider.MixProject do
 
   def cli do
     [
-      preferred_envs: [precommit: :test, lint: :test]
+      preferred_envs: [lint: :test]
     ]
   end
 
   # Specifies which paths to compile per environment.
   defp elixirc_paths(:test), do: ["lib", "test/support"]
+  # `mix build.release.x86` and `build.release.aarch64`, kept out of releases.
+  defp elixirc_paths(:dev), do: ["lib", "development/tasks"]
   defp elixirc_paths(_), do: ["lib"]
 
   # Specifies your project dependencies.
@@ -66,10 +104,14 @@ defmodule AuthmkOAuthProvider.MixProject do
       {:req, "~> 0.5"},
       {:telemetry_metrics, "~> 1.0"},
       {:telemetry_poller, "~> 1.0"},
+      # /metrics on the management listener.
+      {:telemetry_metrics_prometheus_core, "~> 1.2"},
       {:gettext, "~> 1.0"},
       {:jason, "~> 1.2"},
       {:dns_cluster, "~> 0.2.0"},
       {:bandit, "~> 1.5"},
+      # The single binary (mix build.release.x86, build.release.aarch64).
+      {:burrito_ng, "~> 1.0", runtime: false, optional: true},
       {:credo, "~> 1.7", only: [:dev, :test], runtime: false},
       {:dialyxir, "~> 1.4", only: [:dev, :test], runtime: false}
     ]
@@ -92,7 +134,8 @@ defmodule AuthmkOAuthProvider.MixProject do
   # See the documentation for `Mix` for more info on aliases.
   defp aliases do
     [
-      setup: ["deps.get", "assets.setup", "assets.build"],
+      # Also turns on the git pre-commit hook (.githooks/pre-commit).
+      setup: ["deps.get", &git_hooks/1, "assets.setup", "assets.build"],
       "assets.setup": [fn _args -> bun(~w(install --frozen-lockfile)) end],
       "assets.build": ["compile", fn _args -> build_assets([]) end],
       "assets.deploy": [fn _args -> build_assets(["--minify"]) end, "phx.digest"],
@@ -107,9 +150,15 @@ defmodule AuthmkOAuthProvider.MixProject do
         "xref graph --format cycles --label compile-connected --fail-above 0",
         "dialyzer",
         "assets.check"
-      ],
-      precommit: ["compile --warnings-as-errors", "deps.unlock --unused", "format", "test"]
+      ]
     ]
+  end
+
+  defp git_hooks(_args) do
+    if File.dir?(".git") do
+      {_output, 0} = System.cmd("git", ~w(config core.hooksPath .githooks))
+      Mix.shell().info("git hooks: .githooks")
+    end
   end
 
   defp build_assets(extra) do
@@ -119,9 +168,15 @@ defmodule AuthmkOAuthProvider.MixProject do
 
   # JavaScript tooling runs on Bun, through mise, in assets/. NODE_PATH
   # lets esbuild and Tailwind find phoenix-colocated in the build directory.
+  # Container builds have Bun but no mise.
   defp bun(args) do
+    {command, args} =
+      if System.find_executable("mise"),
+        do: {"mise", ["exec", "--", "bun" | args]},
+        else: {"bun", args}
+
     {_output, status} =
-      System.cmd("mise", ["exec", "--", "bun" | args],
+      System.cmd(command, args,
         cd: Path.expand("assets", __DIR__),
         env: [{"NODE_PATH", Mix.Project.build_path()}],
         into: IO.stream(),

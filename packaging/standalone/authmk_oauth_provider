@@ -1,0 +1,6 @@
+#!/bin/sh
+# SPDX-License-Identifier: AGPL-3.0-only
+# The server without arguments, or a command (authmk_oauth_provider help).
+set -e
+. /usr/lib/authmk_oauth_provider/env.sh
+exec /usr/lib/authmk_oauth_provider/authmk_oauth_provider "$@"

@@ -78,8 +78,13 @@ defmodule AuthmkOAuthProvider.Repo do
 
   defp start_repo(config, module, name) do
     with :ok <- prepare(config),
-         # Query logs would carry personal data and token hashes.
-         {:ok, pid} <- module.start_link([name: name, log: false] ++ options(config)) do
+         # Query logs would carry personal data and token hashes. One
+         # telemetry prefix for every adapter.
+         {:ok, pid} <-
+           module.start_link(
+             [name: name, log: false, telemetry_prefix: [:authmk_oauth_provider, :repo]] ++
+               options(config)
+           ) do
       case migrate(module, name || pid) do
         :ok ->
           {:ok, pid}

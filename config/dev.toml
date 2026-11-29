@@ -9,6 +9,10 @@ secret_key_base = "w8z34cNrE/oe7Ob8mI+cF8Y3/R7DdLmZwJ8Q1/nS+th9uDsFDgHNOcjfiQg2c
 ip = "127.0.0.1"
 port = 4000
 
+[management]
+# Health and metrics: http://localhost:4001/health/ready, /metrics
+port = 4001
+
 [database]
 adapter = "sqlite"
 path = "../authmk_oauth_provider_dev.db"

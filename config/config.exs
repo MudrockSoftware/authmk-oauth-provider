@@ -47,6 +47,12 @@ config :logger, :default_formatter,
   format: "$time $metadata[$level] $message\n",
   metadata: [:request_id]
 
+# Request parameters in logs: only these are shown, every other value is
+# "[FILTERED]", so tokens, codes, passwords, and secrets never reach a log.
+config :phoenix,
+       :filter_parameters,
+       {:keep, ~w(client_id response_type response_mode scope grant_type prompt realm)}
+
 # Use Jason for JSON parsing in Phoenix
 config :phoenix, :json_library, Jason
 

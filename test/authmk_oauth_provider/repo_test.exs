@@ -3,13 +3,13 @@ defmodule AuthmkOAuthProvider.RepoTest do
 
   test "migrates the database at start", %{repo: repo} do
     versions =
-      Ecto.Migrator.migrated_versions(Repo.SQLite, dynamic_repo: repo, log: false)
+      Ecto.Migrator.migrated_versions(Repo.current(), dynamic_repo: repo, log: false)
 
     assert versions == Enum.map(Repo.migrations(), &elem(&1, 0))
   end
 
   test "forwards queries to the selected repo" do
-    assert %{rows: [[1]]} = Repo.SQLite.query!("SELECT 1")
+    assert %{rows: [[1]]} = Repo.current().query!("SELECT 1")
     assert Repo.transaction(fn -> :done end) == {:ok, :done}
   end
 

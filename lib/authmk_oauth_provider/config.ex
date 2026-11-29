@@ -21,7 +21,17 @@ defmodule AuthmkOAuthProvider.Config do
 
   @type t :: %{
           server: %{public_url: String.t(), secret_key_base: Secret.t()},
-          http: %{ip: :inet.ip_address(), port: :inet.port_number()},
+          http: %{enabled: boolean(), ip: :inet.ip_address(), port: :inet.port_number()},
+          https: %{
+            enabled: boolean(),
+            ip: :inet.ip_address(),
+            port: :inet.port_number(),
+            certificate_file: Path.t() | nil,
+            key_file: Path.t() | nil,
+            reload_interval: pos_integer()
+          },
+          proxy: %{trusted: [AuthmkOAuthProvider.CIDR.t()]},
+          management: %{enabled: boolean(), ip: :inet.ip_address(), port: :inet.port_number()},
           database: %{
             adapter: :sqlite | :postgres | :mysql,
             path: Path.t(),
@@ -30,7 +40,7 @@ defmodule AuthmkOAuthProvider.Config do
             ssl: boolean(),
             timeout: pos_integer()
           },
-          log: %{level: Logger.level()}
+          log: %{level: Logger.level(), format: :text | :json}
         }
 
   @log_levels [:emergency, :alert, :critical, :error, :warning, :notice, :info, :debug]
@@ -49,8 +59,40 @@ defmodule AuthmkOAuthProvider.Config do
     {:http,
      {:section,
       [
+        {:enabled, :boolean, default: true},
         {:ip, :ip_address, default: "127.0.0.1"},
         {:port, {:integer, 1, 65_535}, default: 4000}
+      ]}, []},
+    {:https,
+     {:section,
+      [
+        {:enabled, :boolean, default: false},
+        {:ip, :ip_address, default: "127.0.0.1"},
+        {:port, {:integer, 1, 65_535}, default: 4443},
+        # PEM files: the certificate followed by its intermediates, and the
+        # unencrypted private key. Required when enabled.
+        {:certificate_file, :absolute_path, []},
+        {:key_file, :absolute_path, []},
+        # How often to look for renewed certificate files.
+        {:reload_interval, :duration, default: "1m"}
+      ]}, []},
+    {:proxy,
+     {:section,
+      [
+        # Reverse proxies whose X-Forwarded-For, -Proto, -Host, and -Port
+        # headers are believed. Requests from anywhere else keep their own
+        # address and scheme, and those headers are removed.
+        {:trusted, {:list, :cidr}, default: []}
+      ]}, []},
+    {:management,
+     {:section,
+      [
+        # /health/live, /health/ready, and /metrics (Prometheus), on a
+        # listener of their own. They need no authentication: keep this on
+        # a private address.
+        {:enabled, :boolean, default: true},
+        {:ip, :ip_address, default: "127.0.0.1"},
+        {:port, {:integer, 1, 65_535}, default: 9000}
       ]}, []},
     {:database,
      {:section,
@@ -69,7 +111,8 @@ defmodule AuthmkOAuthProvider.Config do
     {:log,
      {:section,
       [
-        {:level, {:enum, @log_levels}, default: "info"}
+        {:level, {:enum, @log_levels}, default: "info"},
+        {:format, {:enum, [:text, :json]}, default: "text"}
       ]}, []}
   ]
 
@@ -118,13 +161,63 @@ defmodule AuthmkOAuthProvider.Config do
 
   # Rules that span several keys.
   defp check(config) do
-    errors = database_errors(config.database)
+    errors =
+      listener_errors(config) ++ https_errors(config.https) ++ database_errors(config.database)
+
     if errors == [], do: {:ok, config}, else: {:error, errors}
+  end
+
+  defp listener_errors(config) do
+    listeners =
+      for section <- [:http, :https, :management],
+          listener = config[section],
+          listener.enabled,
+          do: {section, listener}
+
+    none =
+      if Enum.any?(listeners, &(elem(&1, 0) in [:http, :https])),
+        do: [],
+        else: [%Error{path: ["http", "enabled"], reason: "http or https must be enabled"}]
+
+    clashes =
+      for {{a, first}, i} <- Enum.with_index(listeners),
+          {{b, second}, j} <- Enum.with_index(listeners),
+          i < j,
+          first.port == second.port and overlap?(first.ip, second.ip) do
+        %Error{
+          path: [Atom.to_string(b), "port"],
+          reason: "#{second.port} is already used by [#{a}]"
+        }
+      end
+
+    none ++ clashes
+  end
+
+  # Two listeners on one port clash unless both have distinct specific
+  # addresses of the same family.
+  defp overlap?(a, b),
+    do: a == b or wildcard?(a) or wildcard?(b) or tuple_size(a) != tuple_size(b)
+
+  defp wildcard?(ip), do: ip in [{0, 0, 0, 0}, {0, 0, 0, 0, 0, 0, 0, 0}]
+
+  defp https_errors(%{enabled: false}), do: []
+
+  defp https_errors(%{certificate_file: cert, key_file: key}) when cert == nil or key == nil do
+    for {name, nil} <- [certificate_file: cert, key_file: key] do
+      %Error{path: ["https", Atom.to_string(name)], reason: "is required when https is enabled"}
+    end
+  end
+
+  defp https_errors(%{certificate_file: cert, key_file: key}) do
+    case AuthmkOAuthProvider.TLS.check(cert, key) do
+      :ok -> []
+      {:error, reason} -> [%Error{path: ["https"], reason: reason}]
+    end
   end
 
   defp database_errors(%{adapter: :sqlite}), do: []
 
-  defp database_errors(%{adapter: adapter, url: url}) do
+  defp database_errors(%{adapter: adapter, url: url, pool_size: pool_size}) do
     driver = AuthmkOAuthProvider.Repo.driver(adapter)
 
     cond do
@@ -139,10 +232,64 @@ defmodule AuthmkOAuthProvider.Config do
       url == nil ->
         [%Error{path: ["database", "url"], reason: "is required for #{adapter}"}]
 
+      # Ecto's migrator holds a lock on one connection and migrates on another.
+      pool_size < 2 ->
+        [%Error{path: ["database", "pool_size"], reason: "must be at least 2 for #{adapter}"}]
+
       true ->
         []
     end
   end
+
+  @doc """
+  Formats `config` as TOML, with every default filled in. Secrets are
+  shown by where they come from: the file or variable name, or
+  `"<redacted>"` for inline values.
+  """
+  @spec dump(t()) :: String.t()
+  def dump(config) do
+    Enum.map_join(@schema, "\n", fn {section, {:section, fields}, _opts} ->
+      values = Map.fetch!(config, section)
+
+      lines =
+        for {key, type, _opts} <- fields, value = Map.fetch!(values, key), value != nil do
+          dump_field(key, type, value)
+        end
+
+      Enum.join(["[#{section}]" | lines], "\n") <> "\n"
+    end)
+  end
+
+  defp dump_field(key, :secret, %Secret{source: source}) do
+    case source do
+      :inline -> ~s(#{key} = "<redacted>")
+      {:file, path} -> "#{key}_file = #{toml_string(path)}"
+      {:env, name} -> "#{key}_env = #{toml_string(name)}"
+    end
+  end
+
+  defp dump_field(key, type, value), do: "#{key} = #{dump_value(type, value)}"
+
+  defp dump_value(:duration, ms), do: toml_string(duration(ms))
+  defp dump_value(:ip_address, ip), do: ip |> :inet.ntoa() |> List.to_string() |> toml_string()
+  defp dump_value(:cidr, cidr), do: toml_string(AuthmkOAuthProvider.CIDR.to_string(cidr))
+  defp dump_value(:boolean, value), do: to_string(value)
+  defp dump_value({:integer, _min, _max}, value), do: Integer.to_string(value)
+  defp dump_value({:enum, _values}, value), do: toml_string(Atom.to_string(value))
+
+  defp dump_value({:list, type}, values),
+    do: "[" <> Enum.map_join(values, ", ", &dump_value(type, &1)) <> "]"
+
+  defp dump_value(_type, value) when is_binary(value), do: toml_string(value)
+
+  defp duration(ms) do
+    Enum.find_value([d: 86_400_000, h: 3_600_000, m: 60_000, s: 1_000], "#{ms}ms", fn {unit, size} ->
+      if rem(ms, size) == 0, do: "#{div(ms, size)}#{unit}"
+    end)
+  end
+
+  # TOML basic strings use JSON's escapes.
+  defp toml_string(value), do: JSON.encode!(value)
 
   @doc "Formats errors for the terminal, one per line."
   @spec format_errors([Error.t()]) :: String.t()

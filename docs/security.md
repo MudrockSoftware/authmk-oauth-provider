@@ -1,0 +1,84 @@
+# Security Model
+
+What the server defends against, the privileges it runs with, how it handles secrets and keys, and the rules every change must follow. It is a living document: each roadmap phase extends it (see `ROADMAP.md` §6). To report a vulnerability, see [SECURITY.md](../SECURITY.md).
+
+---
+
+## 1. Assets
+
+| Asset | Why it matters |
+|---|---|
+| Signing keys (per realm) | Whoever holds one can mint tokens that every relying party accepts. |
+| User credentials | Password hashes, TOTP seeds, passkey public keys, recovery codes. |
+| Tokens and codes | Access, refresh, and ID tokens; authorization, device, and reset codes. A stolen refresh token is a long-lived session. |
+| Client secrets | Let anyone act as the client. |
+| Upstream secrets | Brokered IdP client secrets and tokens, SMTP and LDAP passwords. |
+| `secret_key_base` | Signs and encrypts cookies; a leak allows forged sessions. |
+| Personal data | Usernames, emails, attributes, IP addresses, login history. |
+| Configuration | Decides who may sign in, where tokens go, and which proxies are believed. |
+| Availability | Every relying party's sign-in depends on the server. |
+
+## 2. Threat Actors
+
+| Actor | Capabilities |
+|---|---|
+| Anonymous internet client | Sends any HTTP request to the public listener: credential stuffing, enumeration, CSRF, open redirects, malformed JWTs and parameters. The main attack surface. |
+| Malicious relying party | A registered (or dynamically registered) client that tries to get tokens for other clients, users, or audiences, or to make the server fetch internal URLs (`jwks_uri`, `request_uri`, `sector_identifier_uri`, logos). |
+| Malicious upstream IdP | Answers brokering requests with hostile tokens, assertions, or metadata. |
+| Authenticated user | Valid (possibly stolen) credentials; tries to escalate to admin, read other users' data, or keep access after revocation. |
+| Realm administrator | Full control of one realm; must not reach other realms or the host. |
+| Network attacker | Between clients and the server, or between the server and its database or upstreams. |
+| Local unprivileged user | Shell on the host; may read world-readable files and the process list. |
+
+Out of scope: an attacker with root, or with the server user's privileges, on the host.
+
+## 3. Privileges and Files
+
+The packages and the container run the server as the unprivileged `authmk_oauth_provider` user, under the systemd sandbox in `rel/overlays/share/systemd/` (`ProtectSystem=strict`, `NoNewPrivileges`, no capabilities, a system-call filter).
+
+| Path | Owner and mode | Holds |
+|---|---|---|
+| `/etc/authmk_oauth_provider/` | `root:authmk_oauth_provider 0750` | Config file (`0640`), `secret_key_base` (`0440`), TLS key files |
+| `/var/lib/authmk_oauth_provider/` | `authmk_oauth_provider 0750` | SQLite database (`0600`, WAL mode) |
+
+The server never writes to its config directory. To listen on ports below 1024, grant `CAP_NET_BIND_SERVICE` in the unit (commented out by default) or put a reverse proxy in front.
+
+The single binary carries a musl C library that its Erlang runtime loads from a fixed path in `/tmp`. The package installs it there as root at boot (`systemd-tmpfiles`), and the wrapper scripts refuse to run if that file is a symlink, belongs to another user, is writable by others, or does not match the packaged SHA-256.
+
+Erlang distribution is off (`RELEASE_DISTRIBUTION=none`): no EPMD port and no cookie. The CLI works without it, through `eval` and the management listener.
+
+## 4. Network Exposure
+
+| Listener | Default | Exposure |
+|---|---|---|
+| `[http]` | `127.0.0.1:4000` | Public, normally behind a TLS-terminating reverse proxy. |
+| `[https]` | off | Public, when the server terminates TLS itself (`cipher_suite: :strong`, certificate reload without restart). |
+| `[management]` | `127.0.0.1:9000` | Health and Prometheus metrics, **no authentication**. Keep it on a private address. |
+
+- `X-Forwarded-For`, `-Proto`, `-Host`, and `-Port` are believed only from the networks in `[proxy] trusted`. From anyone else they are removed before any other code runs.
+- When `[server] public_url` is `https`, plain HTTP is redirected to the public host (never to the request's `Host` header), HSTS is sent, and the session cookie is `Secure`. Session cookies are always `HttpOnly` and `SameSite=Lax`.
+
+## 5. Secrets and Keys
+
+- Secrets in the config file can be inline, in a file (`*_file`, absolute path), or in an environment variable (`*_env`). They are held in a struct whose `inspect/1` hides the value, so they cannot reach logs or crash reports by accident, and `config show` redacts them.
+- Stored hashed (never reversible): passwords (Argon2id), tokens, authorization codes, client secrets, recovery codes.
+- Encrypted at rest with a key from the config: realm signing keys, upstream IdP tokens and secrets, SMTP and LDAP passwords. (Phases 1–2 and 7.)
+- Keys rotate with active, passive, and disabled states, so tokens signed by a retired key stay verifiable until they expire.
+
+## 6. Logs and Telemetry
+
+- No tokens, passwords, secrets, or personal data in logs or telemetry.
+- Request parameters in logs are filtered by an allow-list (`config :phoenix, :filter_parameters`); everything else shows as `[FILTERED]`.
+- The repo logs no queries.
+- Telemetry metadata goes through `AuthmkOAuthProvider.Telemetry`, which keeps only the listed keys and only atoms and short identifiers. Metric labels are route patterns, realm names, client IDs, and enums.
+- Each request carries a `request_id` (also returned as `x-request-id`) for correlating logs without personal data.
+
+## 7. Rules for Every Change
+
+- Atoms are never created from untrusted input.
+- Outbound HTTP uses Req, never follows redirects, and blocks private, loopback, and link-local addresses unless an admin allows them (SSRF).
+- Every parser of untrusted input (JWT, TOML, SAML XML, LDAP) has size and depth limits, and gets property-based or fuzz tests.
+- Comparisons of secrets are constant-time.
+- Login, registration, and reset give the same answers and timing whether or not the account exists.
+- Every form is CSRF-protected; every credential endpoint is rate-limited and brute-force protected.
+- Dependencies: npm packages at least 3 days old (`minimumReleaseAge`), lockfiles committed, `mix hex.audit` in CI.

@@ -17,6 +17,9 @@ defmodule AuthmkOAuthProvider.Config.Schema do
   #   :absolute_path
   #   :path                    - a non-empty path, relative or absolute
   #   :ip_address              - an :inet tuple, from "127.0.0.1" or "::"
+  #   :cidr                    - an AuthmkOAuthProvider.CIDR, from "10.0.0.0/8",
+  #                              "::1/128", or a bare address (one host)
+  #   {:list, type}            - an array of values of `type`
   #   :secret                  - a Config.Secret from `key`, `key_file`, or `key_env`
   #   {:section, [field]}      - a nested table
   #
@@ -25,6 +28,7 @@ defmodule AuthmkOAuthProvider.Config.Schema do
   #   required: true
   #   min_length: n            - for :secret, the shortest value in bytes
 
+  alias AuthmkOAuthProvider.CIDR
   alias AuthmkOAuthProvider.Config.{Error, Secret}
 
   @type field :: {atom(), term(), keyword()}
@@ -272,6 +276,40 @@ defmodule AuthmkOAuthProvider.Config.Schema do
 
   defp check(:ip_address, value, path),
     do: error(path, "expected an IP address, got #{inspect(value)}")
+
+  defp check(:cidr, value, path) when is_binary(value) do
+    case CIDR.parse(value) do
+      {:ok, cidr} ->
+        {:ok, cidr}
+
+      :error ->
+        error(
+          path,
+          ~s(expected an address or network such as "10.0.0.0/8", got #{inspect(value)})
+        )
+    end
+  end
+
+  defp check(:cidr, value, path),
+    do:
+      error(path, ~s(expected an address or network such as "10.0.0.0/8", got #{inspect(value)}))
+
+  defp check({:list, type}, values, path) when is_list(values) do
+    {items, errors} =
+      values
+      |> Enum.with_index()
+      |> Enum.reduce({[], []}, fn {value, index}, {items, errors} ->
+        case check(type, value, path ++ [Integer.to_string(index)]) do
+          {:ok, item} -> {[item | items], errors}
+          {:error, new_errors} -> {items, errors ++ new_errors}
+        end
+      end)
+
+    if errors == [], do: {:ok, Enum.reverse(items)}, else: {:error, errors}
+  end
+
+  defp check({:list, _type}, value, path),
+    do: error(path, "expected an array, got #{inspect(value)}")
 
   defp unit_ms("ms"), do: 1
   defp unit_ms("s"), do: 1_000

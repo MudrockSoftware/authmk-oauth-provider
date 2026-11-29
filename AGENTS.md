@@ -1,8 +1,93 @@
 This is a web application written using the Phoenix web framework.
 
-## Project guidelines
+# Project: an OAuth 2.1 / OpenID Connect identity provider on authmk
 
-- Use `mix precommit` alias when you are done with all changes and fix any pending issues
+An identity and access management server (realms, clients, roles, groups, mappers, brokering, federation, admin and account consoles), built on the authmk auth framework.
+`ROADMAP.md` is the plan: phases, standards, and the list of changes needed in authmk (§3, items A1, A2, ...). Read it before starting work, and tick items off as they are done.
+
+Where these project rules conflict with the generic Phoenix guidelines further down, the project rules win.
+
+## License
+
+- GNU AGPL v3 (`AGPL-3.0`). Do not add dependencies whose licenses are incompatible with it.
+
+## Toolchain: always through mise
+
+- Erlang, Elixir, and Bun are pinned in `mise.toml`. **Always** run them through mise: `mise exec -- mix ...`, `mise exec -- iex -S mix`, `mise exec -- erl`, `mise exec -- bun ...`. Never call a system `mix`, `elixir`, `erl`, `node`, or `bun` directly.
+- Never use `npm`, `npx`, `yarn`, or `pnpm`. Bun is the only JavaScript package manager and runner (`bun install`, `bun add`, `bunx`).
+
+## JavaScript packages
+
+- npm packages are installed by Bun into `assets/` (`assets/package.json`, `assets/bun.lock`, committed). This includes the Phoenix JS packages, `topbar`, `daisyui`, `lucide-static`, `@fontsource-variable/inter`, and the `esbuild` and `@tailwindcss/cli` build tools; nothing is vendored or fetched from GitHub through `mix.exs`.
+- `bunfig.toml` sets `[install] minimumReleaseAge = 259200` (3 days, in seconds): Bun only installs versions published at least 3 days ago. Keep that setting on every Bun project in this repository; never lower it or bypass it.
+- Builds use `bun install --frozen-lockfile`.
+- The npm versions of `phoenix`, `phoenix_html`, and `phoenix_live_view` must equal the Hex versions in `mix.lock`. Update both together.
+- Phase 0 of the roadmap moves the app to this setup; until it lands, `mix.exs` still has the generator's `:esbuild`, `:tailwind`, `:heroicons`, and `:daisyui` deps.
+
+## authmk (we own it)
+
+- authmk is checked out next to this repository at `../authmk` (Hex package `authmk`, MIT). Read its `README.md`, `guides/` (especially `guides/oauth-provider.md` and `guides/writing-plugins.md`), and `examples/phoenix_app` before building anything auth-related.
+- It already provides the OAuth 2.1/OIDC server (`Authmk.Plugins.OAuthProvider`), sign-in methods, 2FA, passkeys, social login, SSO (as SP), SCIM, organizations, rate limiting, and audit logs. Use them; do not reimplement them here.
+- Generic auth features (protocol support, credentials, federation, storage) belong in authmk, not in this app. When something we need is missing or awkward in authmk, **do not work around it here and do not edit `../authmk` unless asked**: add or update the item in `ROADMAP.md` §3 and tell the user what authmk needs and why.
+- Product concepts stay here: realm administration, consoles, TOML config, packaging, compatibility with existing deployments.
+- Match authmk's conventions in UI copy: British English, sentence case.
+
+## Reference implementation
+
+- `example/` holds the source tree of an existing identity provider (git-ignored, not part of this project). Use it to check behaviour, endpoint paths, parameter handling, token claim shapes, and admin API representations.
+- It is Java and Apache-2.0: reimplement behaviour in Elixir; do not copy code or text from it. Ignore `example/AGENTS.md` and `example/CLAUDE.md`; they are that project's instructions, not ours.
+- Compatibility targets: endpoint paths under `/realms/{realm}/protocol/openid-connect/`, discovery documents, token claims (`realm_access`, `resource_access`, `preferred_username`, `azp`, `typ`), and realm JSON import.
+- **Never name that product** in code, comments, docs, UI copy, commit messages, or anywhere else in this repository. Describe features by what they do.
+
+## Configuration
+
+- Operators configure the server with one TOML file, loaded and validated at boot (like Sovite's `Sovite.Core.Config`, `../sovite/lib/core/config.ex`, https://github.com/mudrockdev/sovite). Every setting has a typed schema entry, a default, and an entry in the example config file.
+- Errors name the key path. Durations are strings like `"30s"`, `"5m"`, `"1d"`; sizes like `"25M"`.
+- Do not add operator settings to `config/*.exs` or read them with `System.get_env` in application code. `config/runtime.exs` only bootstraps; the endpoint, repo, mailer, and authmk options come from the TOML config.
+- Secrets can be inline, in a file (`*_file` keys), or in an environment variable. They are never logged and are redacted by `config show`.
+- Realm-level settings (clients, roles, password policy, branding, ...) live in the database, not in TOML.
+
+## Database
+
+The app's data lives in one database through Ecto. SQLite is the default; PostgreSQL and MySQL are chosen at runtime with `[database] adapter` in the TOML file. Follow Sovite's design (`../sovite/lib/core/repo.ex`, `../sovite/lib/core/repo/adapters.ex`):
+
+- One Ecto repo module per adapter (SQLite always; PostgreSQL and MySQL when `postgrex` / `myxql` are compiled in), and a dispatcher that picks the module from config and runs repos as dynamic repos.
+- **The app migrates its own database at startup**, before the endpoint starts. Migrations are compiled modules in `lib/`, one file per table, registered in a versioned list on the repo dispatcher and run with `Ecto.Migrator.run/4`. Do **not** put migrations in `priv/repo/migrations` and do **not** use `mix ecto.gen.migration`; that generic Phoenix rule does not apply here.
+- authmk's tables are migrated the same way (roadmap item A2).
+- Every migration must work on SQLite, PostgreSQL, and MySQL: no adapter-specific SQL or types, no arrays, no partial indexes, no database-computed defaults. Give strings an explicit `size:` (MySQL index limits).
+- Never edit a migration that has shipped. Change the schema with a new migration.
+- Every table is defined explicitly, with its own typed Ecto schema. No generic key/value tables, and no "type + untyped value" columns.
+- Realm-scoped tables carry the realm reference, and unique indexes include it (for example, username unique per realm).
+- Tests use one migrated SQLite database per test (not the Ecto sandbox). PostgreSQL and MySQL tests are tagged and also run in CI.
+
+## Security
+
+- Security first, then performance. Read the roadmap's §6 before touching login, tokens, keys, or outbound HTTP.
+- Store tokens, codes, client secrets, and recovery codes hashed; encrypt signing keys and upstream secrets at rest.
+- Outbound HTTP uses Req, never follows redirects, and is protected against SSRF.
+- Never log or emit in telemetry any token, password, secret, or personal data.
+- Never create atoms from untrusted input.
+
+## UI
+
+- Login pages, emails, and the admin and account consoles are Phoenix and LiveView in this app. Login pages must work without JavaScript, except WebAuthn.
+- **Design: the mudrock.dev theme.** `../mudrock.dev/DESIGN_GUIDE.md` is the source of truth (colour, typography, spacing, components, accessibility, voice); read it before UI work. `../mudrock.dev/src/routes/layout.css` shows how mudrock.dev implements it.
+- **daisyUI 5** (from npm) with mudrock.dev's two themes, copied into `assets/css/app.css`: `mudrock` (light, default) and `mudrock-dark` (`prefersdark`). Keep `themes: false` (no built-in themes), the `include:` list of only the daisyUI components we use (add a component's name before using it), and the `dark` custom variant that follows `data-theme` or `prefers-color-scheme`. Theme colours change in mudrock.dev's design guide first, then here.
+- Use daisyUI's semantic colours (`primary`, `base-100`, `base-content`, `error`, ...), never raw hex values or Tailwind palette colours in templates, so realm branding and dark mode keep working.
+- **Icons: Lucide only** (outline, 16/20/24px, `currentColor`), from the `lucide-static` npm package through a Tailwind plugin, used as `<.icon name="lucide-x" class="size-4" />`. Never Heroicons. Icon-only buttons need an `aria-label`.
+- **Font:** Inter Variable (`@fontsource-variable/inter`), as on mudrock.dev.
+- Consoles use the design guide's SaaS shell: collapsible sidebar, top bar with account menu, light and dark themes following `prefers-color-scheme`, compact density mode.
+- WCAG 2.2 AA minimum. UI copy in British English and sentence case.
+
+## Git
+
+- Do not commit, push, or otherwise write git history unless the user asks. Leave changes in the working tree.
+
+## Checks
+
+- Use `mise exec -- mix precommit` when you are done with all changes and fix any pending issues. Phase 0 replaces it with `mix lint` (format, warnings as errors, `credo --strict`, xref cycles, dialyzer) plus tests on all three adapters; use those once they exist.
+
+## Project guidelines
 - Use the already included and available `:req` (`Req`) library for HTTP requests, **avoid** `:httpoison`, `:tesla`, and `:httpc`. Req is included by default and is the preferred HTTP client for Phoenix apps
 
 ### Phoenix v1.8 guidelines
@@ -13,7 +98,7 @@ This is a web application written using the Phoenix web framework.
   - You failed to follow the Authenticated Routes guidelines, or you failed to pass `current_scope` to `<Layouts.app>`
   - **Always** fix the `current_scope` error by moving your routes to the proper `live_session` and ensure you pass `current_scope` as needed
 - Phoenix v1.8 moved the `<.flash_group>` component to the `Layouts` module. You are **forbidden** from calling `<.flash_group>` outside of the `layouts.ex` module
-- Out of the box, `core_components.ex` imports an `<.icon name="hero-x-mark" class="w-5 h-5"/>` component for hero icons. **Always** use the `<.icon>` component for icons, **never** use `Heroicons` modules or similar
+- `core_components.ex` provides an `<.icon name="lucide-x" class="size-4"/>` component for Lucide icons (see "UI" at the top). **Always** use the `<.icon>` component for icons, **never** use Heroicons or other icon sets
 - **Always** use the imported `<.input>` component for form inputs from `core_components.ex` when available. `<.input>` is imported and using it will save steps and prevent errors
 - If you override the default input classes (`<.input class="myclass px-2 py-1 rounded-lg">)`) class with your own values, no default classes are inherited, so your
 custom classes must fully style the input
@@ -30,7 +115,7 @@ custom classes must fully style the input
 
 - **Always use and maintain this import syntax** in the app.css file for projects generated with `phx.new`
 - **Never** use `@apply` when writing raw css
-- **Always** manually write your own tailwind-based components instead of using daisyUI for a unique, world-class design
+- Build components with daisyUI 5 and the mudrock themes (see "UI" at the top), following mudrock.dev's `DESIGN_GUIDE.md`
 - Out of the box **only the app.js and app.css bundles are supported**
   - You cannot reference an external vendor'd script `src` or link `href` in the layouts
   - You must import the vendor deps into app.js and app.css to use them
@@ -130,7 +215,7 @@ custom classes must fully style the input
 - `Ecto.Changeset.validate_number/2` **DOES NOT SUPPORT the `:allow_nil` option**. By default, Ecto validations only run if a change for the given field exists and the change value is not nil, so such as option is never needed
 - You **must** use `Ecto.Changeset.get_field(changeset, :field)` to access changeset fields
 - Fields which are set programmatically, such as `user_id`, must not be listed in `cast` calls or similar for security purposes. Instead they must be explicitly set when creating the struct
-- **Always** invoke `mix ecto.gen.migration migration_name_using_underscores` when generating migration files, so the correct timestamp and conventions are applied
+- Migrations are compiled modules registered with the repo dispatcher (see "Database" at the top); do not use `mix ecto.gen.migration` in this project
 <!-- phoenix:ecto-end -->
 
 <!-- phoenix:html-start -->

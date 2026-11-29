@@ -8,6 +8,12 @@ defmodule AuthmkOAuthProvider.RepoTest do
     assert versions == Enum.map(Repo.migrations(), &elem(&1, 0))
   end
 
+  # A plugin or schema change in AuthmkOAuthProvider.Auth needs a new
+  # migration; this fails until it has one.
+  test "the migrations give authmk every table and column it uses" do
+    assert Authmk.SchemaCheck.run(AuthmkOAuthProvider.Auth.config()) == :ok
+  end
+
   test "forwards queries to the selected repo" do
     assert %{rows: [[1]]} = Repo.current().query!("SELECT 1")
     assert Repo.transaction(fn -> :done end) == {:ok, :done}

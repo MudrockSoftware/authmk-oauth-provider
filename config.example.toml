@@ -14,7 +14,9 @@
 [server]
 # The URL users and clients reach the server at, without a trailing "/".
 public_url = "http://localhost:4000"
-# Signs and encrypts cookies: at least 64 bytes. Required.
+# Signs and encrypts cookies, and authmk's secret (which encrypts the
+# realms' signing keys) is derived from it: at least 64 bytes. Required.
+# Changing it signs everyone out and gives every realm new signing keys.
 # Generate one with: openssl rand -base64 64
 # secret_key_base = "..."
 secret_key_base_file = "/etc/authmk_oauth_provider/secret_key_base"

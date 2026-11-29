@@ -24,7 +24,15 @@ defmodule AuthmkOAuthProvider.Repo do
 
   # {version, module}, in order. Never edit or remove a migration that has
   # shipped; change the schema with a new one.
-  @migrations []
+  @migrations [
+    {20_261_129_000_001, AuthmkOAuthProvider.Repo.Migrations.CreateAuthmkTables},
+    {20_261_129_000_002, AuthmkOAuthProvider.Repo.Migrations.CreateRealms},
+    {20_261_129_000_003, AuthmkOAuthProvider.Repo.Migrations.CreateRealmPasswordPolicies},
+    {20_261_129_000_004, AuthmkOAuthProvider.Repo.Migrations.CreateRealmBruteForcePolicies},
+    {20_261_129_000_005, AuthmkOAuthProvider.Repo.Migrations.CreateRealmSessions},
+    {20_261_129_000_006, AuthmkOAuthProvider.Repo.Migrations.CreateRealmLoginFailures},
+    {20_261_129_000_007, AuthmkOAuthProvider.Repo.Migrations.CreatePasswordHistory}
+  ]
 
   @doc "The migrations, in order, as `{version, module}`."
   @spec migrations() :: [{pos_integer(), module()}]
@@ -47,6 +55,13 @@ defmodule AuthmkOAuthProvider.Repo do
   @doc "The running repo module."
   @spec current() :: module()
   def current, do: :persistent_term.get(__MODULE__, AuthmkOAuthProvider.Repo.SQLite)
+
+  @doc """
+  Makes `adapter`'s repo module the one this module forwards to, for tools
+  that start a repo with `start_unnamed/1` without the server.
+  """
+  @spec use_adapter(adapter()) :: :ok
+  def use_adapter(adapter), do: :persistent_term.put(__MODULE__, module(adapter))
 
   @doc false
   def child_spec(config) do
@@ -130,6 +145,7 @@ defmodule AuthmkOAuthProvider.Repo do
     aggregate: [2, 3, 4],
     insert: [1, 2],
     insert!: [1, 2],
+    insert_or_update: [1, 2],
     update: [1, 2],
     update!: [1, 2],
     delete: [1, 2],
@@ -140,7 +156,14 @@ defmodule AuthmkOAuthProvider.Repo do
     preload: [2, 3],
     reload: [1, 2],
     transaction: [1, 2],
-    rollback: [1]
+    transact: [1, 2],
+    rollback: [1],
+    in_transaction?: [0],
+    checkout: [1, 2],
+    query: [1, 2, 3],
+    query!: [1, 2, 3],
+    stream: [1, 2],
+    __adapter__: [0]
   ]
 
   for {function, arities} <- @forwarded, arity <- arities do

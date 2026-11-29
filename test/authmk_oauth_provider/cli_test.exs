@@ -4,7 +4,7 @@ defmodule AuthmkOAuthProvider.CLITest do
 
   import ExUnit.CaptureIO
 
-  alias AuthmkOAuthProvider.CLI
+  alias AuthmkOAuthProvider.{CLI, Realms}
 
   @moduletag :tmp_dir
   @secret String.duplicate("s", 64)
@@ -67,6 +67,43 @@ defmodule AuthmkOAuthProvider.CLITest do
     assert {0, stdout, ""} = run(["--config", path, "migrate"])
     assert stdout =~ "database migrated"
     assert File.exists?(Path.join(dir, "data/app.db"))
+  end
+
+  test "admin create makes an admin of the master realm", %{tmp_dir: dir} do
+    path = write_config(dir)
+    password_file = Path.join(dir, "password")
+    File.write!(password_file, "an admin password\n")
+
+    args = ["--config", path, "admin", "create", "root@example.com"]
+
+    assert {0, "root@example.com: admin of the master realm (created)\n", ""} =
+             run(args ++ ["--username", "root", "--password-file", password_file])
+
+    master = Realms.get_by_name("master")
+    user = Authmk.Testing.get_user_by(AuthmkOAuthProvider.Auth, email: "root@example.com")
+    assert user.role == "admin"
+    assert user.username == "root"
+    assert Realms.Members.get(master, user.id).role == "owner"
+
+    # Again: nothing changes.
+    assert {0, "root@example.com: admin of the master realm (unchanged)\n", ""} =
+             run(args ++ ["--password-file", password_file])
+
+    assert {1, "", "admin create failed: " <> _} =
+             run([
+               "--config",
+               path,
+               "admin",
+               "create",
+               "not-an-email",
+               "--password-file",
+               password_file
+             ])
+
+    assert {1, "", "admin create failed: cannot read" <> _} =
+             run(args ++ ["--password-file", Path.join(dir, "missing")])
+
+    assert {2, "", "unknown command: admin create" <> _} = run(args ++ ["--bogus"])
   end
 
   test "health reports a server that is not running", %{tmp_dir: dir} do

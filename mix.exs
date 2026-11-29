@@ -93,7 +93,7 @@ defmodule AuthmkOAuthProvider.MixProject do
       # PostgreSQL and MySQL, picked at runtime with [database] adapter.
       {:postgrex, "~> 0.22", optional: true},
       {:myxql, "~> 0.9", optional: true},
-      authmk(),
+      {:authmk, "~> 1.2.2"},
       {:toml, "~> 0.7"},
       {:phoenix_html, "~> 4.1"},
       {:phoenix_live_reload, "~> 1.2", only: :dev},
@@ -115,15 +115,6 @@ defmodule AuthmkOAuthProvider.MixProject do
       {:credo, "~> 1.7", only: [:dev, :test], runtime: false},
       {:dialyxir, "~> 1.4", only: [:dev, :test], runtime: false}
     ]
-  end
-
-  # The Hex release; AUTHMK_PATH=../authmk builds against a local checkout
-  # for framework work.
-  defp authmk do
-    case System.get_env("AUTHMK_PATH") do
-      nil -> {:authmk, "~> 1.2"}
-      path -> {:authmk, path: path, override: true}
-    end
   end
 
   # Aliases are shortcuts or tasks specific to the current project.

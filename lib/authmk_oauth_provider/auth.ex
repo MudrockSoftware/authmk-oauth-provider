@@ -1,0 +1,111 @@
+defmodule AuthmkOAuthProvider.Auth do
+  @moduledoc """
+  The server's authmk module: users, sessions, sign-in methods, and the
+  OAuth 2.1 / OpenID Connect provider.
+
+  Realms are authmk organizations (`AuthmkOAuthProvider.Realms`). Users are
+  one server-wide pool and join realms as organization members. The realm
+  of a request is authmk's `tenant` (the realm's id, which is its
+  organization's id): the OAuth provider and the JWT plugin keep clients,
+  tokens, and signing keys per realm.
+
+  authmk is mounted twice (`AuthmkOAuthProviderWeb.Router`): at
+  `/realms/{realm}/auth/*` with the realm as tenant, and at `/auth/*`
+  without one, for links that are not about a realm (email verification,
+  password reset). Signing in needs a realm (`AuthmkOAuthProvider.Realms.Policy`).
+
+  The options that come from the TOML file (secret, base URL) are put in
+  the application environment before this module starts
+  (`AuthmkOAuthProvider.Application`).
+  """
+
+  alias AuthmkOAuthProvider.Config.Secret
+  alias AuthmkOAuthProvider.Realms.{Members, Policy, Resolver}
+  alias Plug.Crypto.KeyGenerator
+
+  use Authmk,
+    otp_app: :authmk_oauth_provider,
+    repo: AuthmkOAuthProvider.Repo,
+    # Time-ordered UUIDs: better index locality on every adapter.
+    primary_key: :uuid_v7,
+    tenant: &__MODULE__.tenant/1,
+    schema: [
+      # A member can be turned off in a realm without leaving it.
+      member: [additional_fields: [enabled: [type: :boolean, default: true, input: false]]]
+    ],
+    plugins: [
+      Authmk.Plugins.EmailPassword,
+      Authmk.Plugins.Username,
+      Authmk.Plugins.Admin,
+      # Only where a realm's password policy asks (Realms.Passwords).
+      {Authmk.Plugins.HaveIBeenPwned, endpoints: []},
+      # Realms. They are created by the server, never by users.
+      {Authmk.Plugins.Organization,
+       allow_user_to_create_organization: false, membership_limit: 1_000_000_000},
+      # Keys per realm. RS256 is what most relying parties support.
+      {Authmk.Plugins.JWT,
+       algorithm: "RS256", extra_algorithms: ["ES256", "EdDSA"], tenants: true},
+      {Authmk.Plugins.OAuthProvider,
+       tenants: true,
+       jwt_access_tokens: true,
+       issuer: &__MODULE__.issuer/1,
+       login_page: &__MODULE__.login_page/1,
+       consent_page: &__MODULE__.consent_page/1,
+       reference_access: &__MODULE__.member_access?/3,
+       scopes: ["openid", "profile", "email", "offline_access"]}
+    ]
+
+  @doc """
+  Puts authmk's options from the server config (`AuthmkOAuthProvider.Config`)
+  in the application environment, where authmk reads them when it starts.
+  Its secret is derived from `[server] secret_key_base`, so there is one
+  secret to keep. Options already there (`config/test.exs`) win.
+  """
+  @spec configure(map()) :: :ok
+  def configure(config) do
+    secret =
+      config.server.secret_key_base
+      |> Secret.value()
+      |> KeyGenerator.generate("authmk secret", length: 32)
+      |> Base.url_encode64(padding: false)
+
+    settings =
+      Keyword.merge(
+        [secret: secret, base_url: config.server.public_url],
+        Application.get_env(:authmk_oauth_provider, __MODULE__, [])
+      )
+
+    Application.put_env(:authmk_oauth_provider, __MODULE__, settings)
+  end
+
+  # The functions the options above name. They live here, not in Realms,
+  # so this module doesn't depend on Realms at compile time.
+
+  @doc false
+  defdelegate tenant(conn), to: Resolver
+
+  @doc false
+  defdelegate issuer(ctx), to: Resolver
+
+  @doc false
+  defdelegate login_page(ctx), to: Resolver
+
+  @doc false
+  defdelegate consent_page(ctx), to: Resolver
+
+  @doc false
+  defdelegate member_access?(user, realm_id, ctx), to: Members, as: :access?
+
+  @impl Authmk
+  defdelegate before_endpoint(endpoint, ctx), to: Policy
+
+  @impl Authmk
+  defdelegate after_endpoint(endpoint, ctx, result), to: Policy
+
+  # Not an `Authmk` callback: authmk runs it on the auth module like a
+  # plugin's.
+  defdelegate sign_in_challenge(user, remember_me, ctx), to: Policy
+
+  @impl Authmk
+  defdelegate database_hook(event, model, data, ctx), to: Policy
+end

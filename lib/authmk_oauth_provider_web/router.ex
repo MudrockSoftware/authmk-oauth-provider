@@ -14,11 +14,27 @@ defmodule AuthmkOAuthProviderWeb.Router do
     plug :accepts, ["json"]
   end
 
+  pipeline :realm do
+    plug AuthmkOAuthProviderWeb.Plugs.Realm
+  end
+
   scope "/", AuthmkOAuthProviderWeb do
     pipe_through :browser
 
     get "/", PageController, :home
   end
+
+  # authmk within a realm (the realm is its tenant). It checks origins and
+  # handles its own cookies and CSRF.
+  scope "/realms/:realm" do
+    pipe_through :realm
+
+    match :*, "/auth/*path", AuthmkOAuthProviderWeb.Plugs.RealmAuth, []
+  end
+
+  # authmk without a realm: links that aren't about one (email
+  # verification, password reset). Signing in needs a realm.
+  forward "/auth", AuthmkOAuthProvider.Auth
 
   # Other scopes may use custom stacks.
   # scope "/api", AuthmkOAuthProviderWeb do

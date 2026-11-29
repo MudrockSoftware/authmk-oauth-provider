@@ -36,3 +36,13 @@ config :phoenix_live_view,
 # Sort query params output of verified routes for robust url comparisons
 config :phoenix,
   sort_verified_routes_query_params: true
+
+# authmk in tests: side work (emails) in the test process, no rate limits
+# (their counters are shared by every test), outbound HTTP answered by
+# Req.Test stubs, and cheap password hashing.
+config :authmk_oauth_provider, AuthmkOAuthProvider.Auth,
+  background: :inline,
+  rate_limit: [enabled: false],
+  advanced: [http_options: [plug: {Req.Test, AuthmkOAuthProvider.Auth}]]
+
+config :argon2_elixir, t_cost: 1, m_cost: 8

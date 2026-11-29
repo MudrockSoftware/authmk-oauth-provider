@@ -28,7 +28,8 @@ defmodule AuthmkOAuthProvider.Application do
   end
 
   # Boot order: config, logging, the database (migrated before anything
-  # uses it), then the endpoint and the management listener.
+  # uses it), authmk and the master realm, then the endpoint and the
+  # management listener.
   defp start_server do
     path = Config.path()
 
@@ -37,6 +38,7 @@ defmodule AuthmkOAuthProvider.Application do
         Config.put(config)
         Logging.configure(config.log)
         configure_endpoint(config)
+        AuthmkOAuthProvider.Auth.configure(config)
         start_children(config)
 
       {:error, errors} ->
@@ -50,6 +52,8 @@ defmodule AuthmkOAuthProvider.Application do
       [
         AuthmkOAuthProviderWeb.Telemetry,
         {AuthmkOAuthProvider.Repo, config.database},
+        AuthmkOAuthProvider.Auth,
+        AuthmkOAuthProvider.Realms.Bootstrap,
         {DNSCluster,
          query: Application.get_env(:authmk_oauth_provider, :dns_cluster_query) || :ignore},
         {Phoenix.PubSub, name: AuthmkOAuthProvider.PubSub}

@@ -71,25 +71,27 @@ The login pages, consoles, and emails are Phoenix and LiveView, styled with the 
 
 authmk already provides most of the OAuth 2.1/OIDC server (`Authmk.Plugins.OAuthProvider`): authorization code with PKCE, refresh rotation with reuse detection, client credentials, device code, JWT bearer grant, PAR, DPoP, resource indicators, RFC 9068 JWT access tokens, introspection, revocation, dynamic registration, pairwise subjects, RP-initiated and back-channel logout. It also provides the credential methods, 2FA, social login, OIDC/SAML SP SSO, SCIM, organizations, rate limiting, and audit logs.
 
-These are the changes this project needs from the framework, in the order the phases need them:
+These are the changes this project needs from the framework, in the order the phases need them. Items marked done are in authmk 1.2.2. This project always uses authmk's Hex release, never a local checkout.
+
+**Realms are authmk organizations.** A realm is an organization (`Authmk.Plugins.Organization`) plus this app's own realm settings tables. Users are one pool: a user belongs to realms as a member, and email and username are unique across the server. Signing in to a realm's clients needs membership (the OAuth provider's `reference_access`). authmk's `tenant` option carries the realm (the organization id) on every request, and the OAuth provider and JWT plugin keep clients, tokens, and keys per tenant.
 
 | # | Change in authmk | Why | Needed by |
 |---|---|---|---|
-| A1 | **Runtime repo selection.** Accept a repo resolved at runtime (a dispatcher or `{module, dynamic_repo}`), not only a compile-time `repo:` with a fixed adapter | The adapter comes from TOML at boot | Phase 0 |
-| A2 | **Adapter-neutral, compiled migrations.** Generate or ship migration *modules* that run on SQLite, PostgreSQL, and MySQL alike (today the generator renders for the repo's adapter), and expose them as a versioned list for `Ecto.Migrator.run/4` | The app migrates itself at startup on any adapter | Phase 0 |
-| A3 | **Runtime options from the host.** Let the host supply runtime options (base URL, secrets, email, rate limits) from its own config loader before the auth supervisor starts, and reload them | Options come from TOML, not `config/*.exs` | Phase 0 |
-| A4 | **Tenants (realms).** A per-request tenant context: tenant-scoped users, sessions, accounts, verifications, clients, tokens, consents, and keys (a `tenant_id` column with scoped unique indexes, e.g. email unique per tenant); a per-tenant issuer, JWKS, and options overlay (lifetimes, enabled sign-in methods, password policy, branding); tenant resolved by a plug | Realms are created at runtime; one `use Authmk` module per realm cannot do that | Phase 1 |
-| A5 | **Configurable endpoint paths and issuer.** Mount OAuth/OIDC endpoints at host-chosen paths per tenant | Realm-scoped, compatible URLs | Phase 2 |
-| A6 | **Several active signing algorithms.** RS256 and ES256 next to EdDSA, keys picked per client (`id_token_signed_response_alg`), several keys in the JWKS during rotation | Many relying parties only support RS256 | Phase 2 |
-| A7 | **Access token claims hook and always-JWT option.** A `claims` callback for access tokens (not only ID tokens and userinfo), and JWT access tokens without a `resource` parameter | Roles and groups in access tokens | Phase 2 |
-| A8 | **Per-client settings.** Token lifetimes, allowed grants, PKCE and PAR requirements, consent requirement, signing algorithm, per client | Per-client configuration | Phase 2 |
+| A1 | ~~Runtime repo selection~~ **Not needed in authmk.** authmk reaches the database only through `config.repo`; our `Repo` dispatcher forwards what it calls (`transact`, `checkout`, `query!`, `__adapter__`) to the adapter's repo module | The adapter comes from TOML at boot | Phase 0 |
+| A2 | **Adapter-neutral, compiled migrations.** Generate or ship migration *modules* that run on SQLite, PostgreSQL, and MySQL alike (today the generator renders for the repo's adapter: SQLite gets table rebuilds where the others get `ALTER`s), and expose them as a versioned list for `Ecto.Migrator.run/4`. The first one is in `lib/` (`Repo.Migrations.CreateAuthmkTables`, as authmk 1.2.2 renders it, the same for all three adapters), and a test fails when authmk's schema needs another | The app migrates itself at startup on any adapter, including authmk's later schema changes | Phase 1 (first migration), later releases (schema changes) |
+| A3 | ~~Runtime options from the host~~ **Not needed in authmk.** `Auth.configure/1` puts the options from TOML into the application environment before the auth module starts, as for the endpoint; authmk's secret is derived from `secret_key_base`. Hot reload of authmk's options is still missing | Options come from TOML, not `config/*.exs` | Phase 0 |
+| A4 | **Done: tenants.** A `tenant` option (`fn conn -> tenant | nil`) on `Authmk.Context`; the OAuth provider's `tenants: true` (clients and tokens per tenant, `client_id` unique per tenant, signed requests bound to their tenant) and the JWT plugin's `tenants: true` (keys and JWKS per tenant). Users, sessions and sign-in methods stay server-wide; per-realm password policy, enabled sign-in methods, and lockouts use authmk hooks (`before_endpoint`) here | Realms are created at runtime | Phase 1 |
+| A5 | **Done: issuer and endpoint URLs per request.** `issuer`, `login_page`, `consent_page`, `logout_page` as functions of the context; `endpoint_url` for discovery and the URLs DPoP proofs and client assertions are checked against. The app rewrites `/realms/{realm}/protocol/openid-connect/*` to authmk's paths | Realm-scoped, compatible URLs | Phase 2 |
+| A6 | **Done: several signing algorithms.** The JWT plugin's `extra_algorithms` (each with its own keys in the JWKS) and a per-client `signing_algorithm`. Still missing: keys in an active, passive, or disabled state set by an admin (today: time-based rotation and grace period) | Many relying parties only support RS256 | Phase 2 |
+| A7 | **Done: access token claims and always-JWT.** `jwt_access_tokens: true` and `access_token_claims` | Roles and groups in access tokens | Phase 2 |
+| A8 | **Done: per-client settings.** `client_options` (code, access, ID, and refresh token lifetimes, required PAR, signing algorithm); grants, PKCE, consent skipping, and DPoP were already per client | Per-client configuration | Phase 2 |
 | A9 | **Missing OIDC pieces.** `response_mode=form_post`, `acr`/`amr` and `acr_values`, `claims` request parameter, `login_hint`, `ui_locales`, `prompt=create`, `id_token_hint` handling, front-channel logout, signed userinfo responses | OIDC Core and certification | Phase 2–3 |
 | A10 | **Authentication flow building blocks.** Required actions (update password, verify email, configure TOTP, accept terms, update profile) as a pending-actions step on the session, and step-up by `acr` level | Required actions and step-up | Phase 3 |
 | A11 | **Localisation hooks.** Translatable copy in components and emails (a gettext backend or a message callback), locale picked per request | Login pages in the user's language | Phase 3 |
 | A12 | **Theme-friendly components.** Components and emails that use only daisyUI semantic classes (so a custom theme such as `mudrock` applies), take extra classes or slots, and use Lucide icons where they show icons | We use the mudrock.dev daisyUI theme and Lucide | Phase 3 |
 | A13 | **Groups as a core model** (shared with SCIM), and **client-scoped and composite roles** next to `AccessControl` | Directory model | Phase 4 |
 | A14 | **Client scopes as records**, with attached claim mappers, default and optional scopes per client | Client scopes and protocol mappers | Phase 4 |
-| A15 | **Runtime-managed external IdPs outside organizations.** Brokered OIDC/SAML/social providers stored in the database per tenant, a first-login flow (link, review profile, create), IdP mappers, optional storage of the IdP's tokens | Identity brokering | Phase 7 |
+| A15 | **Runtime-managed external IdPs per tenant.** Brokered OIDC/SAML/social providers stored in the database per tenant, a first-login flow (link, review profile, create), IdP mappers, optional storage of the IdP's tokens | Identity brokering | Phase 7 |
 | A16 | **Token exchange (RFC 8693)**, **JAR (RFC 9101)**, **JARM**, **CIBA**, **ID token encryption (JWE)** | Advanced OAuth | Phase 8 |
 | A17 | **Offline sessions** that outlive the browser session for `offline_access` | Offline tokens | Phase 8 |
 | A18 | **Outbound event webhooks** from the audit log | Event listeners | Phase 10 |
@@ -109,16 +111,16 @@ Each phase has a "Definition of Done". A phase is not finished until its tests p
 - [x] License: AGPL-3.0 `LICENSE` file and `licenses: ["AGPL-3.0"]` in `mix.exs`; SPDX headers on files that travel on their own (scripts, units, Containerfiles, packaging, CI), as AGENTS.md describes
 - [x] Toolchain through mise (`mise.toml`: erlang, elixir, bun); every command runs as `mise exec -- ...`
 - [x] JavaScript packages from npm through Bun: `assets/package.json` and `bun.lock` for `phoenix`, `phoenix_html`, `phoenix_live_view`, `topbar`, `daisyui`, `lucide-static`, `@fontsource-variable/inter`, `esbuild`, `@tailwindcss/cli`, and `typescript`; front-end code in strict TypeScript, type-checked in `mix lint`; `bunfig.toml` with `minimumReleaseAge = 259200` (3 days); drop the `:heroicons` and `:daisyui` GitHub deps, the vendored copies, and the `:esbuild`/`:tailwind` binary downloaders; npm `phoenix*` versions pinned to the `mix.lock` versions
-- [x] Add `authmk` as a dependency (Hex release; `AUTHMK_PATH=../authmk` builds against a local checkout for framework work)
+- [x] Add `authmk` as a dependency (always the Hex release)
 - [x] mudrock.dev theme: daisyUI 5 from npm with the `mudrock` and `mudrock-dark` themes, `themes: false`, an `include:` list of used components, the `dark` variant, Inter Variable, and focus styles, as in mudrock.dev's `layout.css`
 - [x] Lucide icons: a Tailwind plugin over `lucide-static` providing `lucide-*` classes; `<.icon>` switched from Heroicons to Lucide; generator templates updated
 - [ ] Base component set in `core_components.ex` following mudrock.dev's `DESIGN_GUIDE.md` (buttons, forms, tables, alerts, app shell)
 - [x] TOML configuration (`toml` dep): config path from an environment variable or `/etc/<name>/<name>.toml`; a typed schema with defaults; every error reported with its key path; duration (`"30s"`, `"5m"`, `"1d"`) and size types; secrets inline, as `*_file` paths, or from environment variables; an example file with every key
-- [ ] `config/runtime.exs` reduced to bootstrapping; endpoint and repo options come from TOML (done); mailer and authmk options (to do, A3)
+- [ ] `config/runtime.exs` reduced to bootstrapping; endpoint, repo, and authmk options come from TOML (done); mailer options (to do, with per-realm email in Phase 1)
 - [x] Database: one repo module per adapter (`SQLite` always, `Postgres` and `MySQL` when their drivers are compiled in), a dispatcher that picks one from `[database] adapter`, dynamic repos so tests can run one database each (A1)
-- [ ] Self-migration: compiled migration modules in `lib/`, registered in a versioned list, run by `Ecto.Migrator` before the endpoint starts, and startup fails with a clear error if migration fails (done; no tables yet); authmk's tables migrated the same way (to do, A2)
+- [ ] Self-migration: compiled migration modules in `lib/`, registered in a versioned list, run by `Ecto.Migrator` before the endpoint starts, and startup fails with a clear error if migration fails (done); authmk's tables migrated the same way (done: the first migration is compiled into `lib/`; later authmk schema changes need A2)
 - [x] SQLite setup: WAL mode, `0600` file permissions, directory creation
-- [ ] Supervision order: config → logging → repo and migrations → authmk → endpoint (done except authmk, which is not started yet)
+- [x] Supervision order: config → logging → repo and migrations → authmk → master realm → endpoint
 - [x] CLI (`<name>ctl`, running through `bin/<name> eval` so it works with the server stopped; `<name> ctl` in the single binary): `config check`, `config show` (secrets redacted), `migrate`, `health`, `version`
 - [x] Listener settings: HTTP and HTTPS (`[http]`, `[https]`), TLS certificates reloaded without a restart, proxy headers (`X-Forwarded-*` from `[proxy] trusted` only, removed otherwise), the public URL (`[server] public_url`: HTTPS redirect, HSTS, `Secure` cookies); a separate admin URL comes with the admin console (Phase 5)
 - [x] Health (`/health/live`, `/health/ready`: database and endpoint) and Prometheus metrics (`/metrics`) on a separate management listener (`[management]`)
@@ -134,18 +136,18 @@ Each phase has a "Definition of Done". A phase is not finished until its tests p
 
 ### Phase 1 — Realms, Users, Sessions
 
-- [ ] Realm model: name, display name, enabled flag, frontend URL override; created, renamed, disabled, and deleted at runtime (A4)
-- [ ] A `master` realm created at first start; the first admin created by `<name>ctl admin create` or from TOML bootstrap settings
-- [ ] Realm resolution by path (`/realms/{realm}/...`), optionally by host
-- [ ] Users per realm: username and email (unique per realm, configurable), enabled flag, email verified, attributes, created timestamp
+- [x] Realm model: an authmk organization plus a realm settings table (name, display name, enabled flag, frontend URL override); created, renamed, disabled, and deleted at runtime (A4). The realm's id is its organization's id, and authmk's tenant (`AuthmkOAuthProvider.Realms`)
+- [x] A `master` realm created at first start; the first admin created by `<name>ctl admin create EMAIL` (an authmk admin and owner of the master realm). Bootstrap settings in TOML are not done
+- [ ] Realm resolution by path (`/realms/{realm}/...`), optionally by host, into authmk's `tenant` option (by path done: `Plugs.Realm`, authmk at `/realms/{realm}/auth/*`; by host to do)
+- [x] Users in realms: one server-wide user pool (username and email unique server-wide), realm membership through organization members, enabled flag per membership (an extra `members` field), email verified, created timestamp (`Realms.Members`). Attributes come with the declarative user profile
 - [ ] Declarative user profile: attribute definitions, validators, required/read-only per context (registration, account, admin)
-- [ ] Password credential with Argon2id; realm password policy (length, character classes, history, not username/email, breached-password check via HaveIBeenPwned k-anonymity, expiry)
-- [ ] SSO sessions per realm: idle and max lifetime, "remember me" lifetimes, session listing and revocation
+- [ ] Password credential with Argon2id; realm password policy (length, character classes, history, not username/email, breached-password check via HaveIBeenPwned k-anonymity, expiry) (done except expiry, which needs required actions, A10: `Realms.Passwords`)
+- [x] Sessions: authmk's server-wide sessions; per-realm idle and max lifetime enforced when a realm's client is used (a sign-in older than the realm allows is asked again), "remember me" lifetimes, session listing and revocation (`Realms.Sessions`: a realm session per sign-in through a realm, carried over to the browser's next authmk session)
 - [ ] Per-realm email (SMTP) settings, sender address, templates
-- [ ] Brute-force protection: per-user and per-IP lockout, temporary and permanent, admin unlock
-- [ ] Realm settings stored in typed tables (no key/value tables)
+- [x] Brute-force protection: per-user and per-IP lockout, temporary and permanent, admin unlock (`Realms.Lockouts` per user and realm; per address, authmk's server-wide rate limits)
+- [x] Realm settings stored in typed tables (no key/value tables): `realms`, `realm_password_policies`, `realm_brute_force_policies`
 
-**Done when:** two realms with the same username exist side by side, each user signs in to their own realm, and sessions, lockouts, and password policies do not leak between realms.
+**Done when:** two realms exist side by side, a user signs in only to realms they are a member of, and lockouts and password policies do not leak between realms. (Met by `test/authmk_oauth_provider_web/realm_sign_in_test.exs` on all three adapters; the phase still has the open items above.)
 
 ### Phase 2 — OIDC Core
 
@@ -254,7 +256,7 @@ Each phase has a "Definition of Done". A phase is not finished until its tests p
 ### Phase 9 — Import, Export, and Migration
 
 - [ ] Realm export and import in our own JSON format (`<name>ctl realm export|import`), with or without users and secrets
-- [ ] Realm JSON import from existing identity providers: realm settings, clients, client scopes, mappers, roles, groups, users with credentials (imported PBKDF2 hashes kept and upgraded to Argon2id at next login), IdPs; a report of everything that could not be mapped
+- [ ] Realm JSON import from existing identity providers: realm settings, clients, client scopes, mappers, roles, groups, users with credentials (imported PBKDF2 hashes kept and upgraded to Argon2id at next login), IdPs; a report of everything that could not be mapped, including users whose username or email already belongs to someone in another realm (users are server-wide)
 - [ ] Partial import with overwrite, skip, or fail policies
 - [ ] Declarative realms in TOML or JSON files, applied at startup (GitOps)
 
@@ -435,6 +437,6 @@ Level: **MUST** = required for the release it is listed under; **SHOULD** = plan
 ## 9. Open Decisions
 
 - **Product name.** The binary, CLI, config file, and environment variable prefix (`<name>` above) need a final name.
-- **Realms in authmk (A4).** The recommendation is tenant support in authmk core. The alternative, one compile-time auth module per realm, cannot create realms at runtime, so it rules out the admin console's "create realm".
-- **ID type.** authmk defaults to UUID primary keys (`:binary_id`); UUIDv7 is recommended for index locality on all three adapters.
-- **Hex or path dependency on authmk** during the 0.x series, given how many framework changes are planned.
+- ~~**Realms in authmk (A4).**~~ Decided: realms are authmk organizations with one shared user pool, and authmk's `tenant` option scopes OAuth clients, tokens, and keys per realm.
+- ~~**ID type.**~~ Decided: UUIDv7 (`primary_key: :uuid_v7` for authmk's tables, `Ecto.UUID` v7 for ours), for index locality on all three adapters.
+- ~~**Hex or path dependency on authmk.**~~ Decided: always the Hex release.

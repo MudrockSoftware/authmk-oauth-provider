@@ -64,8 +64,19 @@ Erlang distribution is off (`RELEASE_DISTRIBUTION=none`): no EPMD port and no co
 - Stored hashed (never reversible): passwords (Argon2id), tokens, authorization codes, client secrets, recovery codes.
 - Encrypted at rest with a key from the config: realm signing keys, upstream IdP tokens and secrets, SMTP and LDAP passwords. (Phases 1–2 and 7.)
 - Keys rotate with active, passive, and disabled states, so tokens signed by a retired key stay verifiable until they expire.
+- authmk's secret is derived from `secret_key_base` (`Plug.Crypto.KeyGenerator`, its own salt), so operators keep one secret. It encrypts the realm signing keys at rest and signs authmk's links and requests. Changing `secret_key_base` ends every session and makes the stored signing keys unreadable: realms get new keys, and tokens signed with the old ones stop verifying.
 
-## 6. Logs and Telemetry
+## 6. Realms and the Shared User Pool
+
+Realms are authmk organizations over one server-wide pool of users; a user joins realms as a member.
+
+- Signing in needs a realm (`/realms/{realm}/auth/...`); authmk's sign-in endpoints refuse requests outside one, and no request can make a session without one. Self-service sign-up is closed until realms have registration settings (Phase 3).
+- Only a realm's enabled members sign in through it. Non-members, turned-off members, and locked-out users get the same answer as a wrong password, in the same time.
+- Clients, codes, tokens, consents, and signing keys belong to one realm. A `client_id` is unique within its realm, tokens and codes only work in their realm, and a sign-in request signed in one realm doesn't continue in another.
+- The session cookie is server-wide, but a realm's clients count a user as signed in only with a realm session: a sign-in through that realm, within its idle and maximum lifetimes. A sign-in through another realm doesn't count.
+- Lockouts and password policies are per realm, and so is their weakness: a user has one password, so it can be guessed through whichever of their realms has the weakest brute-force policy, and a password set through a lax realm is also the password for their stricter realms. authmk's per-address rate limits on the sign-in endpoints apply server-wide.
+
+## 7. Logs and Telemetry
 
 - No tokens, passwords, secrets, or personal data in logs or telemetry.
 - Request parameters in logs are filtered by an allow-list (`config :phoenix, :filter_parameters`); everything else shows as `[FILTERED]`.
@@ -73,7 +84,7 @@ Erlang distribution is off (`RELEASE_DISTRIBUTION=none`): no EPMD port and no co
 - Telemetry metadata goes through `AuthmkOAuthProvider.Telemetry`, which keeps only the listed keys and only atoms and short identifiers. Metric labels are route patterns, realm names, client IDs, and enums.
 - Each request carries a `request_id` (also returned as `x-request-id`) for correlating logs without personal data.
 
-## 7. Rules for Every Change
+## 8. Rules for Every Change
 
 - Atoms are never created from untrusted input.
 - Outbound HTTP uses Req, never follows redirects, and blocks private, loopback, and link-local addresses unless an admin allows them (SSRF).

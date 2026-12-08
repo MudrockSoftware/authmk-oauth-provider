@@ -2,6 +2,7 @@ defmodule AuthmkOAuthProvider.RealmsTest do
   use AuthmkOAuthProvider.DataCase, async: true
 
   import AuthmkOAuthProvider.RealmsFixtures
+  import Ecto.Query, only: [from: 2]
 
   alias Authmk.Plugins.{JWT, OAuthProvider}
   alias AuthmkOAuthProvider.{Auth, Realms}
@@ -93,7 +94,9 @@ defmodule AuthmkOAuthProvider.RealmsTest do
 
     assert Realms.get(realm.id) == nil
     refute OAuthProvider.public_client(Auth, client.client_id, tenant: realm.id)
-    assert Repo.aggregate(Authmk.Store.module(Realms.ctx(), :jwks), :count) == 0
+    keys = Authmk.Store.module(Realms.ctx(), :jwks)
+    assert Repo.aggregate(from(key in keys, where: key.tenant == ^realm.id), :count) == 0
+    assert Repo.aggregate(from(key in keys, where: key.tenant == ^other.id), :count) == 3
     assert Members.get(realm, user.id) == nil
     assert Members.get(other, user.id)
     assert Authmk.Testing.get_user_by(Auth, id: user.id)

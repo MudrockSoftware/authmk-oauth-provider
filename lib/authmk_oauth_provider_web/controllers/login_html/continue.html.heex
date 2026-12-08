@@ -1,0 +1,17 @@
+<Layouts.auth flash={@flash} realm_name={@realm_name} locale_links={@locale_links}>
+  <div class="space-y-2">
+    <h1 class="text-2xl font-semibold">{gettext("You're signed in")}</h1>
+    <p class="text-sm text-base-content/70">{gettext("Taking you back to the app.")}</p>
+  </div>
+  <form
+    id="continue-form"
+    method="post"
+    action={@auth_path <> "/oauth2/continue"}
+    data-auto-submit
+  >
+    <input type="hidden" name="oauth_query" value={@oauth_query} />
+    <input type="hidden" name="authmk_redirect" value={"/realms/#{@realm.name}/login"} />
+    <input type="hidden" name="authmk_error_redirect" value={@error_to} />
+    <.button variant="primary" type="submit" wide>{gettext("Continue")}</.button>
+  </form>
+</Layouts.auth>

@@ -1,7 +1,8 @@
 defmodule AuthmkOAuthProviderWeb.Layouts do
   @moduledoc """
-  This module holds layouts and related functionality
-  used by your application.
+  Page shells: `app/1` (the server's own pages), `auth/1` (a realm's
+  sign-in pages), and `console/1` (the admin and account consoles), with
+  the flash group and theme switch they share.
   """
   use AuthmkOAuthProviderWeb, :html
 
@@ -54,6 +55,171 @@ defmodule AuthmkOAuthProviderWeb.Layouts do
     </main>
 
     <.flash_group flash={@flash} />
+    """
+  end
+
+  @doc """
+  The shell of a realm's sign-in pages (sign-in, consent, sign-out): the
+  realm's name, one centred card, and the theme switch. Works without
+  JavaScript.
+
+  ## Examples
+
+      <Layouts.auth flash={@flash} realm_name="Acme">
+        <h1>Sign in</h1>
+      </Layouts.auth>
+  """
+  attr :flash, :map, required: true
+  attr :realm_name, :string, required: true, doc: "the realm's display name"
+
+  attr :locale_links, :list,
+    default: [],
+    doc: "`{code, name, href, current?}` for the language picker"
+
+  slot :inner_block, required: true
+
+  def auth(assigns) do
+    ~H"""
+    <div class="flex min-h-screen flex-col bg-base-200">
+      <.skip_link />
+      <header class="flex items-center justify-between gap-4 px-4 py-4 sm:px-6">
+        <p class="flex items-center gap-2 font-semibold">
+          <.icon name="lucide-shield-check" class="size-5 text-primary" />
+          <span id="realm-name">{@realm_name}</span>
+        </p>
+        <.theme_toggle />
+      </header>
+
+      <main id="main-content" class="flex flex-1 justify-center px-4 py-8 sm:py-16">
+        <div class="card h-fit w-full max-w-sm border border-base-300 bg-base-100">
+          <div class="card-body gap-6 p-6 sm:p-8">
+            {render_slot(@inner_block)}
+          </div>
+        </div>
+      </main>
+
+      <footer :if={@locale_links != []} class="px-4 pb-8">
+        <nav aria-label={gettext("Language")} id="locale-picker">
+          <ul class="flex flex-wrap justify-center gap-4 text-sm">
+            <li :for={{code, name, href, current?} <- @locale_links}>
+              <a
+                id={"locale-#{code}"}
+                href={href}
+                lang={code}
+                hreflang={code}
+                aria-current={current? && "true"}
+                class={["link", if(current?, do: "font-semibold no-underline", else: "link-hover")]}
+              >
+                {name}
+              </a>
+            </li>
+          </ul>
+        </nav>
+      </footer>
+
+      <.flash_group flash={@flash} />
+    </div>
+    """
+  end
+
+  @doc """
+  The consoles' shell (the design guide's SaaS shell): a sidebar that
+  collapses into a drawer on small screens, a top bar with the page title
+  and account menu, and the content. `density="compact"` tightens controls
+  for heavy data work. The drawer works without JavaScript.
+
+  ## Examples
+
+      <Layouts.console flash={@flash} title="Clients" nav={[{"Clients", ~p"/admin", "lucide-boxes", true}]}>
+        <:account>Ada Lovelace</:account>
+        ...
+      </Layouts.console>
+  """
+  attr :flash, :map, required: true
+  attr :title, :string, required: true
+  attr :product, :string, default: nil, doc: "the name above the navigation"
+
+  attr :nav, :list,
+    default: [],
+    doc: "`{label, path, icon, current?}` entries for the sidebar"
+
+  attr :density, :string, values: ~w(comfortable compact), default: "comfortable"
+  slot :account, doc: "the account menu's items"
+  slot :actions, doc: "buttons in the top bar"
+  slot :inner_block, required: true
+
+  def console(assigns) do
+    ~H"""
+    <div class="drawer lg:drawer-open" data-density={@density}>
+      <input id="console-drawer" type="checkbox" class="drawer-toggle" />
+      <div class="drawer-content flex min-h-screen flex-col">
+        <.skip_link />
+        <header class="navbar sticky top-0 z-10 gap-2 border-b border-base-300 bg-base-100 px-4">
+          <label
+            for="console-drawer"
+            class="btn btn-ghost btn-square lg:hidden"
+            aria-label={gettext("Open navigation")}
+          >
+            <.icon name="lucide-menu" class="size-5" />
+          </label>
+          <h1 class="flex-1 truncate text-xl font-semibold">{@title}</h1>
+          <div :if={@actions != []} class="flex items-center gap-2">{render_slot(@actions)}</div>
+          <.theme_toggle />
+          <details :if={@account != []} id="account-menu" class="dropdown dropdown-end">
+            <summary class="btn btn-ghost btn-square" aria-label={gettext("Account")}>
+              <.icon name="lucide-circle-user" class="size-5" />
+            </summary>
+            <div class="dropdown-content z-20 mt-2 w-56 rounded-box border border-base-300 bg-base-100 p-2 shadow-lg">
+              {render_slot(@account)}
+            </div>
+          </details>
+        </header>
+        <main id="main-content" class="flex-1 p-4 sm:p-6 lg:p-8">
+          {render_slot(@inner_block)}
+        </main>
+      </div>
+      <div class="drawer-side z-20">
+        <label
+          for="console-drawer"
+          class="drawer-overlay"
+          aria-label={gettext("Close navigation")}
+        />
+        <nav
+          aria-label={gettext("Main")}
+          class="flex min-h-full w-64 flex-col gap-2 border-r border-base-300 bg-base-200 p-4"
+        >
+          <p :if={@product} class="flex items-center gap-2 px-2 py-1 font-semibold">
+            <.icon name="lucide-shield-check" class="size-5 text-primary" />
+            {@product}
+          </p>
+          <ul class="menu w-full p-0">
+            <li :for={{label, path, icon, current?} <- @nav}>
+              <.link
+                navigate={path}
+                class={[current? && "menu-active"]}
+                aria-current={current? && "page"}
+              >
+                <.icon name={icon} class="size-4" />
+                {label}
+              </.link>
+            </li>
+          </ul>
+        </nav>
+      </div>
+      <.flash_group flash={@flash} />
+    </div>
+    """
+  end
+
+  # WCAG 2.4.1: keyboard users jump past the header.
+  defp skip_link(assigns) do
+    ~H"""
+    <a
+      href="#main-content"
+      class="sr-only z-50 rounded-field bg-base-100 px-4 py-2 focus:not-sr-only focus:absolute focus:left-4 focus:top-4"
+    >
+      {gettext("Skip to content")}
+    </a>
     """
   end
 

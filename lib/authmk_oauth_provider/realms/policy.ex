@@ -15,32 +15,80 @@ defmodule AuthmkOAuthProvider.Realms.Policy do
     * Each sign-in through a realm starts a realm session
       (`Realms.Sessions`), and the realm's OAuth endpoints count a user as
       signed in only with a live one.
-    * Self-service sign-up is closed until realms have registration
-      settings.
+    * Self-service sign-up only where the realm allows registration
+      (`Realms.LoginSettings`): the new user becomes a member, with the
+      profile values the registration form sent (`Realms.Profile`,
+      `:registration` context) and a password that meets the realm's
+      policy.
+    * In realms that verify email addresses, an unverified member isn't
+      signed in (after registering, or with the right password later): a
+      verification link is sent instead, and the answer is
+      `email_not_verified`.
+    * Password resets only where the realm allows them.
+    * A client gets tokens only through the grants its settings allow
+      (`AuthmkOAuthProvider.Clients.Settings`): bearer-only clients never
+      do.
+    * Dynamic client registration follows the realm's
+      `client_registration` (`Realms.OAuthSettings`): off, for its
+      signed-in members, or open to anyone (public clients only).
   """
 
   alias Authmk.{Context, Credentials, Error, Store}
-  alias AuthmkOAuthProvider.Realms.{Lockouts, Members, Passwords, Realm, Resolver, Sessions}
+  alias AuthmkOAuthProvider.{Clients, Realms}
+  alias AuthmkOAuthProvider.Clients.Settings
+
+  alias AuthmkOAuthProvider.Realms.{
+    Lockouts,
+    Members,
+    Passwords,
+    Profile,
+    Realm,
+    Resolver,
+    Sessions
+  }
 
   @sign_in [:sign_in_email, :sign_in_username]
 
   # Endpoints that set a password, and the param holding it.
   @password_params %{
     change_password: :new_password,
-    reset_password: :new_password
+    reset_password: :new_password,
+    sign_up_email: :password
   }
 
   @sign_up [:sign_up_email]
 
   @reset_request [:request_password_reset]
+  @reset [:request_password_reset, :reset_password]
 
   # The OAuth endpoints that act for the signed-in user.
   @oauth_sign_in [:oauth2_authorize]
   @oauth_continue [:oauth2_continue, :oauth2_consent]
 
   @doc false
-  def before_endpoint(endpoint, %Context{}) when endpoint in @sign_up,
-    do: {:halt, Error.new(:sign_up_disabled)}
+  def before_endpoint(endpoint, %Context{} = ctx) when endpoint in @sign_up do
+    with %Realm{} = realm <- Resolver.context_realm(ctx),
+         true <- Realms.login_settings(realm).registration_allowed,
+         :ok <- registration_password(realm, ctx),
+         :ok <- registration_attributes(realm, ctx) do
+      {:cont, ctx}
+    else
+      {:error, error} -> {:halt, error}
+      _closed -> {:halt, Error.new(:sign_up_disabled)}
+    end
+  end
+
+  def before_endpoint(endpoint, %Context{} = ctx) when endpoint in @reset do
+    case Resolver.context_realm(ctx) do
+      nil ->
+        {:halt, Error.custom(:realm_required, 404, "Ask through a realm")}
+
+      realm ->
+        if Realms.login_settings(realm).reset_password_allowed,
+          do: reset(endpoint, realm, ctx),
+          else: {:halt, reset_disabled()}
+    end
+  end
 
   def before_endpoint(endpoint, %Context{} = ctx) when endpoint in @sign_in do
     case Resolver.context_realm(ctx) do
@@ -60,29 +108,10 @@ defmodule AuthmkOAuthProvider.Realms.Policy do
     end
   end
 
-  def before_endpoint(endpoint, %Context{} = ctx) when endpoint in @reset_request do
-    case Resolver.context_realm(ctx) do
-      nil ->
-        {:halt, Error.custom(:realm_required, 404, "Ask through a realm")}
-
-      realm ->
-        user = sign_in_user(ctx, :sign_in_email)
-
-        if user != nil and not Members.enabled_member?(realm.id, user.id),
-          do: answer_as_unknown(ctx),
-          else: {:cont, ctx}
-    end
-  end
-
   def before_endpoint(endpoint, %Context{} = ctx) when is_map_key(@password_params, endpoint) do
-    password = Map.get(ctx.params, @password_params[endpoint])
-
-    with %Realm{} = realm <- Resolver.context_realm(ctx),
-         true <- is_binary(password),
-         {:error, error} <- Passwords.check(realm, password_user(endpoint, ctx), password) do
-      {:halt, error}
-    else
-      _ok -> {:cont, ctx}
+    case Resolver.context_realm(ctx) do
+      %Realm{} = realm -> password_hook(endpoint, realm, ctx)
+      nil -> {:cont, ctx}
     end
   end
 
@@ -95,13 +124,135 @@ defmodule AuthmkOAuthProvider.Realms.Policy do
     if live_realm_session?(ctx), do: {:cont, ctx}, else: {:halt, Error.new(:unauthorized)}
   end
 
+  def before_endpoint(:oauth2_token, %Context{raw_params: params} = ctx) do
+    with %Realm{} = realm <- Resolver.context_realm(ctx),
+         grant when is_binary(grant) <- params["grant_type"],
+         client_id when is_binary(client_id) <- token_client_id(ctx),
+         %Settings{} = settings <- Clients.settings(realm.id, client_id),
+         false <- grant in Settings.grants(settings) do
+      {:respond,
+       {:json, 400,
+        %{error: "unauthorized_client", error_description: "This client can't use this grant"},
+        ctx}}
+    else
+      _allowed -> {:cont, ctx}
+    end
+  end
+
+  def before_endpoint(:oauth2_register, %Context{} = ctx) do
+    case Resolver.context_realm(ctx) do
+      nil -> {:halt, registration_closed()}
+      realm -> registration(Realms.oauth_settings(realm).client_registration, ctx)
+    end
+  end
+
   def before_endpoint(_endpoint, ctx), do: {:cont, ctx}
+
+  # A realm sends reset links to its enabled members only.
+  defp reset(endpoint, realm, ctx) when endpoint in @reset_request do
+    user = sign_in_user(ctx, :sign_in_email)
+
+    if user != nil and not Members.enabled_member?(realm.id, user.id),
+      do: answer_as_unknown(ctx),
+      else: {:cont, ctx}
+  end
+
+  defp reset(:reset_password, realm, ctx), do: password_hook(:reset_password, realm, ctx)
+
+  defp reset_disabled,
+    do: Error.custom(:reset_password_disabled, 403, "This realm doesn't reset passwords")
+
+  defp registration_password(realm, ctx) do
+    case ctx.params[:password] do
+      password when is_binary(password) -> Passwords.check(realm, nil, password)
+      _missing -> :ok
+    end
+  end
+
+  # The profile values the registration form sent (attributes[name]),
+  # checked before the user is made.
+  defp registration_attributes(realm, ctx) do
+    case Profile.validate(realm, :registration, registration_values(ctx)) do
+      {:ok, _values} ->
+        :ok
+
+      {:error, errors} ->
+        {:error,
+         Error.custom(:invalid_attributes, 422, "Some profile details aren't valid", %{
+           fields: errors
+         })}
+    end
+  end
+
+  defp registration_values(%Context{raw_params: %{"attributes" => attributes}})
+       when is_map(attributes),
+       do: attributes
+
+  defp registration_values(_ctx), do: %{}
+
+  defp registration(:open, ctx), do: {:cont, ctx}
+
+  defp registration(:authenticated, ctx) do
+    if live_realm_session?(ctx),
+      do: {:cont, ctx},
+      else: {:halt, Error.custom(:unauthorized, 401, "Sign in to register clients")}
+  end
+
+  defp registration(:off, _ctx), do: {:halt, registration_closed()}
+
+  defp registration_closed,
+    do: Error.custom(:registration_closed, 403, "This realm doesn't take client registrations")
+
+  # The client a token request is from, as it names itself (authmk checks
+  # its credentials): HTTP Basic, the body, or a signed assertion's issuer.
+  defp token_client_id(%Context{conn: conn, raw_params: params}) do
+    with nil <- basic_client_id(conn),
+         nil <- params["client_id"] do
+      assertion_issuer(params["client_assertion"])
+    end
+  end
+
+  defp basic_client_id(nil), do: nil
+
+  defp basic_client_id(conn) do
+    with ["Basic " <> encoded] <- Plug.Conn.get_req_header(conn, "authorization"),
+         {:ok, decoded} <- Base.decode64(String.trim(encoded)),
+         [id, _secret] <- String.split(decoded, ":", parts: 2) do
+      URI.decode_www_form(id)
+    else
+      _none -> nil
+    end
+  rescue
+    ArgumentError -> nil
+  end
+
+  defp assertion_issuer(assertion) when is_binary(assertion) do
+    case JOSE.JWT.peek_payload(assertion) do
+      %JOSE.JWT{fields: %{"iss" => iss}} when is_binary(iss) -> iss
+      _other -> nil
+    end
+  rescue
+    _malformed -> nil
+  end
+
+  defp assertion_issuer(_assertion), do: nil
 
   # authmk's answer for an address it doesn't know.
   defp answer_as_unknown(ctx) do
     case Authmk.Origin.check_redirect(ctx, ctx.params.redirect_to) do
       :ok -> {:respond, {:ok, %{status: true}, ctx}}
       {:error, error} -> {:halt, error}
+    end
+  end
+
+  defp password_hook(endpoint, realm, ctx) do
+    password = Map.get(ctx.params, @password_params[endpoint])
+
+    with true <- is_binary(password),
+         {:error, error} <- Passwords.check(realm, password_user(endpoint, ctx), password) do
+      {:halt, error}
+    else
+      _ok -> {:cont, ctx}
     end
   end
 
@@ -156,7 +307,33 @@ defmodule AuthmkOAuthProvider.Realms.Policy do
     result
   end
 
+  def after_endpoint(endpoint, %Context{} = ctx, result) when endpoint in @sign_up do
+    with %Realm{} = realm <- Resolver.context_realm(ctx),
+         true <- unverified_result?(result),
+         %{} = user <- sign_in_user(ctx, :sign_in_email) do
+      send_verification(realm, ctx, user)
+    end
+
+    result
+  end
+
   def after_endpoint(_endpoint, _ctx, result), do: result
+
+  defp unverified_result?({:error, %Error{code: :email_not_verified}}), do: true
+  defp unverified_result?({:error, %Error{code: :email_not_verified}, _ctx}), do: true
+  defp unverified_result?(_result), do: false
+
+  # The link comes back to the realm's sign-in page.
+  defp send_verification(realm, ctx, user) do
+    _ =
+      Authmk.EmailVerification.send_verification(
+        ctx,
+        user,
+        "/realms/#{realm.name}/login?verified=true"
+      )
+
+    :ok
+  end
 
   @doc false
   # Runs once the password (or other credential) is right, before the
@@ -167,29 +344,62 @@ defmodule AuthmkOAuthProvider.Realms.Policy do
         {:cont, ctx}
 
       realm ->
-        if Members.enabled_member?(realm.id, user.id) do
-          # The browser's session so far (sign-in endpoints don't load
-          # it): its realm sessions move to the new one.
-          previous = Authmk.Sessions.load(ctx).session
+        cond do
+          not Members.enabled_member?(realm.id, user.id) ->
+            {:error, Error.new(:invalid_credentials)}
 
-          {:cont,
-           ctx
-           |> Context.put_private(:realm_remember_me, remember_me)
-           |> Context.put_private(:previous_session, previous)}
-        else
-          {:error, Error.new(:invalid_credentials)}
+          Realms.login_settings(realm).verify_email and not user.email_verified ->
+            send_verification(realm, ctx, user)
+            {:error, Error.new(:email_not_verified)}
+
+          true ->
+            continue_sign_in(remember_me, ctx)
         end
     end
+  end
+
+  defp continue_sign_in(remember_me, ctx) do
+    # The browser's session so far (sign-in endpoints don't load it): its
+    # realm sessions move to the new one.
+    previous = Authmk.Sessions.load(ctx).session
+
+    {:cont,
+     ctx
+     |> Context.put_private(:realm_remember_me, remember_me)
+     |> Context.put_private(:previous_session, previous)}
   end
 
   @doc false
   def database_hook(:before_create, :session, data, %Context{conn: conn} = ctx)
       when not is_nil(conn) do
     # Sessions made by requests come from sign-ins through a realm; the
-    # server's own code (conn: nil) may make others.
-    if Resolver.context_realm(ctx),
-      do: {:ok, data},
-      else: {:error, Error.custom(:realm_required, 404, "Sign in through a realm")}
+    # server's own code (conn: nil) may make others. A new account in a
+    # realm that verifies emails waits for its link.
+    case Resolver.context_realm(ctx) do
+      nil ->
+        {:error, Error.custom(:realm_required, 404, "Sign in through a realm")}
+
+      realm ->
+        if (ctx.endpoint && ctx.endpoint.name in @sign_up) and
+             Realms.login_settings(realm).verify_email,
+           do: {:error, Error.new(:email_not_verified)},
+           else: {:ok, data}
+    end
+  end
+
+  # Registering through a realm makes the user its member, with the
+  # profile values the form sent (checked in before_endpoint).
+  def database_hook(:after_create, :user, user, %Context{endpoint: %{name: name}} = ctx)
+      when name in @sign_up do
+    case Resolver.context_realm(ctx) do
+      nil ->
+        :ok
+
+      realm ->
+        {:ok, _member} = Members.add(realm, user.id)
+        {:ok, _values} = Profile.put(realm, user.id, :registration, registration_values(ctx))
+        :ok
+    end
   end
 
   def database_hook(:after_create, :session, session, %Context{} = ctx) do

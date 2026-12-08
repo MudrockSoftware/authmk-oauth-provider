@@ -10,6 +10,13 @@ defmodule AuthmkOAuthProvider.CLI do
       authmk_oauth_providerctl config show [PATH]
       authmk_oauth_providerctl migrate
       authmk_oauth_providerctl admin create EMAIL [--username NAME] [--password-file PATH]
+      authmk_oauth_providerctl realm create NAME [--display-name TEXT]
+      authmk_oauth_providerctl realm list
+      authmk_oauth_providerctl member add REALM EMAIL
+      authmk_oauth_providerctl client create REALM CLIENT_ID [OPTIONS]
+      authmk_oauth_providerctl client list REALM
+      authmk_oauth_providerctl client rotate-secret REALM CLIENT_ID
+      authmk_oauth_providerctl client delete REALM CLIENT_ID
       authmk_oauth_providerctl health
       authmk_oauth_providerctl version
 
@@ -18,10 +25,22 @@ defmodule AuthmkOAuthProvider.CLI do
   """
 
   alias Authmk.Plugins.Admin
-  alias AuthmkOAuthProvider.{Auth, Config, Realms, Repo}
+  alias AuthmkOAuthProvider.{Auth, Clients, Config, Realms, Repo}
   alias AuthmkOAuthProvider.Realms.Members
 
   @version Mix.Project.config()[:version]
+
+  @client_options [
+    name: :string,
+    public: :boolean,
+    bearer_only: :boolean,
+    redirect_uri: [:string, :keep],
+    post_logout_redirect_uri: [:string, :keep],
+    web_origin: [:string, :keep],
+    service_accounts: :boolean,
+    standard_flow: :boolean,
+    consent: :boolean
+  ]
 
   @usage """
   Usage: authmk_oauth_providerctl [--config PATH] COMMAND
@@ -35,6 +54,22 @@ defmodule AuthmkOAuthProvider.CLI do
                           user one). The password is read from --password-file PATH,
                           or from the first line of standard input. Options:
                           --username NAME, --password-file PATH
+    realm create NAME     Create a realm. Options: --display-name TEXT
+    realm list            List the realms
+    member add REALM EMAIL
+                          Add an existing user to a realm
+    client create REALM CLIENT_ID
+                          Create an OAuth client and print its secret (shown once).
+                          Options: --name TEXT, --public, --bearer-only,
+                          --redirect-uri URI, --post-logout-redirect-uri URI,
+                          --web-origin ORIGIN (each may repeat; "+" means the
+                          redirect URIs' origins), --service-accounts,
+                          --no-standard-flow, --consent
+    client list REALM     List a realm's clients
+    client rotate-secret REALM CLIENT_ID
+                          Give a client a new secret (the old one stops working)
+    client delete REALM CLIENT_ID
+                          Delete a client, with its tokens and consents
     health                Ask the running server's management listener whether it is ready
     version               Print the version
     help                  Show this help
@@ -66,12 +101,51 @@ defmodule AuthmkOAuthProvider.CLI do
     end
   end
 
+  defp command(["realm", "create", name | options], path) do
+    case OptionParser.parse(options, strict: [display_name: :string]) do
+      {opts, [], []} -> with_auth(path, fn -> realm_create(name, opts) end)
+      _invalid -> usage_error(["realm", "create" | options])
+    end
+  end
+
+  defp command(["realm", "list"], path), do: with_auth(path, &realm_list/0)
+
+  defp command(["member", "add", realm, email], path),
+    do: with_auth(path, fn -> with_realm(realm, &member_add(&1, email)) end)
+
+  defp command(["client", "create", realm, client_id | options], path) do
+    case OptionParser.parse(options, strict: @client_options) do
+      {opts, [], []} ->
+        with_auth(path, fn -> with_realm(realm, &client_create(&1, client_id, opts)) end)
+
+      _invalid ->
+        usage_error(["client", "create", realm, client_id | options])
+    end
+  end
+
+  defp command(["client", "list", realm], path),
+    do: with_auth(path, fn -> with_realm(realm, &client_list/1) end)
+
+  defp command(["client", "rotate-secret", realm, client_id], path) do
+    with_auth(path, fn ->
+      with_realm(realm, &with_client(&1, client_id, fn client -> client_rotate(client) end))
+    end)
+  end
+
+  defp command(["client", "delete", realm, client_id], path) do
+    with_auth(path, fn ->
+      with_realm(realm, &with_client(&1, client_id, fn client -> client_delete(client) end))
+    end)
+  end
+
   defp command(["version"], _path), do: info("authmk_oauth_provider #{@version}")
 
   defp command(help, _path) when help in [[], ["help"], ["--help"], ["-h"]],
     do: info(String.trim_trailing(@usage))
 
-  defp command(argv, _path) do
+  defp command(argv, _path), do: usage_error(argv)
+
+  defp usage_error(argv) do
     IO.puts(:stderr, "unknown command: #{Enum.join(argv, " ")}\n\n" <> @usage)
     2
   end
@@ -129,6 +203,122 @@ defmodule AuthmkOAuthProvider.CLI do
       {:error, message} when is_binary(message) -> fail("admin create failed: #{message}")
       {:error, reason} -> fail("admin create failed: #{format_reason(reason)}")
     end
+  end
+
+  # Realms and clients, with the database and authmk started, and the
+  # master realm made, as at startup.
+  defp with_auth(path, fun) do
+    with_config(path, fn config ->
+      with :ok <- start_auth(config),
+           {:ok, _master} <- Realms.ensure_master() do
+        fun.()
+      else
+        {:error, reason} -> fail("cannot start: #{format_reason(reason)}")
+      end
+    end)
+  end
+
+  defp with_realm(name, fun) do
+    case Realms.get_by_name(name) do
+      nil -> fail("no realm named #{name}")
+      realm -> fun.(realm)
+    end
+  end
+
+  defp with_client(realm, client_id, fun) do
+    case Clients.get(realm, client_id) do
+      nil -> fail("no client #{client_id} in realm #{realm.name}")
+      client -> fun.(client)
+    end
+  end
+
+  defp realm_create(name, opts) do
+    case Realms.create(%{name: name, display_name: opts[:display_name]}) do
+      {:ok, realm} -> info("realm #{realm.name} created")
+      {:error, changeset} -> fail("realm create failed: " <> changeset_errors(changeset))
+    end
+  end
+
+  defp realm_list do
+    for realm <- Realms.list() do
+      state = if realm.enabled, do: "enabled", else: "disabled"
+      IO.puts("#{realm.name}\t#{state}\t#{realm.display_name}")
+    end
+
+    0
+  end
+
+  defp member_add(realm, email) do
+    with %{} = user <-
+           Authmk.Store.get_by(Realms.ctx(), :user, email: Authmk.Email.normalize(email)),
+         {:ok, _member} <- Members.add(realm, user.id) do
+      info("#{email}: member of #{realm.name}")
+    else
+      nil -> fail("no user with the email #{email}")
+      {:error, reason} -> fail("member add failed: #{format_reason(reason)}")
+    end
+  end
+
+  defp client_create(realm, client_id, opts) do
+    kind =
+      cond do
+        opts[:public] -> "public"
+        opts[:bearer_only] -> "bearer_only"
+        true -> "confidential"
+      end
+
+    attrs = %{
+      client_id: client_id,
+      name: opts[:name],
+      kind: kind,
+      redirect_uris: Keyword.get_values(opts, :redirect_uri),
+      post_logout_redirect_uris: Keyword.get_values(opts, :post_logout_redirect_uri),
+      web_origins: Keyword.get_values(opts, :web_origin),
+      service_accounts: opts[:service_accounts] == true,
+      standard_flow: opts[:standard_flow] != false and kind != "bearer_only",
+      consent_required: opts[:consent] == true
+    }
+
+    case Clients.create(realm, attrs) do
+      {:ok, client} ->
+        IO.puts("client #{client.client_id} created in realm #{realm.name}")
+        if client.secret, do: IO.puts("secret: #{client.secret}")
+        0
+
+      {:error, changeset} ->
+        fail("client create failed: " <> changeset_errors(changeset))
+    end
+  end
+
+  defp client_list(realm) do
+    for client <- Clients.list(realm) do
+      state = if client.enabled, do: "enabled", else: "disabled"
+      IO.puts("#{client.client_id}\t#{client.kind}\t#{state}\t#{client.name}")
+    end
+
+    0
+  end
+
+  defp client_rotate(client) do
+    case Clients.rotate_secret(client) do
+      {:ok, rotated} -> info("secret: #{rotated.secret}")
+      {:error, :no_secret} -> fail("#{client.client_id} has no secret (a public client)")
+    end
+  end
+
+  defp client_delete(client) do
+    :ok = Clients.delete(client)
+    info("client #{client.client_id} deleted")
+  end
+
+  defp changeset_errors(changeset) do
+    changeset
+    |> Ecto.Changeset.traverse_errors(fn {message, opts} ->
+      Enum.reduce(opts, message, fn {key, value}, acc ->
+        String.replace(acc, "%{#{key}}", to_string(value))
+      end)
+    end)
+    |> Enum.map_join("; ", fn {field, messages} -> "#{field} #{Enum.join(messages, ", ")}" end)
   end
 
   defp read_password(nil) do

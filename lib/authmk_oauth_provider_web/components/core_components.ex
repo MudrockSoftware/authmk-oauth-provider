@@ -2,11 +2,9 @@ defmodule AuthmkOAuthProviderWeb.CoreComponents do
   @moduledoc """
   Provides core UI components.
 
-  At first glance, this module may seem daunting, but its goal is to provide
-  core building blocks for your application, such as tables, forms, and
-  inputs. The components consist mostly of markup and are well-documented
-  with doc strings and declarative assigns. You may customize and style
-  them in any way you want, based on your application growth and needs.
+  The base component set: buttons, alerts, form inputs, headers, tables,
+  lists, and icons. The page shells (the sign-in card and the console's
+  sidebar layout) are in `AuthmkOAuthProviderWeb.Layouts`.
 
   The design follows mudrock.dev's DESIGN_GUIDE.md: Tailwind CSS with
   daisyUI 5 components and the `mudrock` and `mudrock-dark` themes
@@ -89,26 +87,46 @@ defmodule AuthmkOAuthProviderWeb.CoreComponents do
   end
 
   @doc """
-  Renders a button with navigation support.
+  Renders a button, or a link styled as one.
+
+  Variants follow the design guide: `primary` (the main action, one per
+  view), `outline` (alternatives), `ghost` (low emphasis, toolbars),
+  `error` (delete or revoke; always confirm), and `link`. Without one, a
+  soft primary button. `size` is `sm` or `lg` (default: the field size).
 
   ## Examples
 
-      <.button>Send!</.button>
-      <.button phx-click="go" variant="primary">Send!</.button>
-      <.button navigate={~p"/"}>Home</.button>
+      <.button variant="primary" type="submit">Save changes</.button>
+      <.button variant="outline" navigate={~p"/"}>Cancel</.button>
+      <.button variant="ghost" aria-label="Close"><.icon name="lucide-x" /></.button>
   """
-  attr :rest, :global, include: ~w(href navigate patch method download name value disabled)
-  attr :class, :any
-  attr :variant, :string, values: ~w(primary)
+  attr :rest, :global,
+    include: ~w(href navigate patch method download name value disabled type form)
+
+  attr :class, :any, default: nil
+  attr :variant, :string, values: [nil | ~w(primary outline ghost error link)], default: nil
+  attr :size, :string, values: [nil, "sm", "lg"], default: nil
+  attr :wide, :boolean, default: false, doc: "full width"
   slot :inner_block, required: true
 
   def button(%{rest: rest} = assigns) do
-    variants = %{"primary" => "btn-primary", nil => "btn-primary btn-soft"}
+    variants = %{
+      "primary" => "btn-primary",
+      "outline" => "btn-outline",
+      "ghost" => "btn-ghost",
+      "error" => "btn-error",
+      "link" => "btn-link",
+      nil => "btn-primary btn-soft"
+    }
 
     assigns =
-      assign_new(assigns, :class, fn ->
-        ["btn", Map.fetch!(variants, assigns[:variant])]
-      end)
+      assign(assigns, :class, [
+        "btn",
+        Map.fetch!(variants, assigns.variant),
+        assigns.size && "btn-#{assigns.size}",
+        assigns.wide && "w-full",
+        assigns.class
+      ])
 
     if rest[:href] || rest[:navigate] || rest[:patch] do
       ~H"""
@@ -123,6 +141,62 @@ defmodule AuthmkOAuthProviderWeb.CoreComponents do
       </button>
       """
     end
+  end
+
+  @doc """
+  Renders a persistent, inline message (the design guide's inline
+  alert), for page-level information that must stay on screen. Brief
+  confirmations use the flash instead.
+
+  ## Examples
+
+      <.alert kind={:error} id="sign-in-error">We couldn't sign you in. Check your password and try again.</.alert>
+      <.alert kind={:info} title="Signed out">You can close this window.</.alert>
+  """
+  attr :id, :string, default: nil
+  attr :kind, :atom, values: [:info, :success, :warning, :error], default: :info
+  attr :title, :string, default: nil
+  attr :class, :any, default: nil
+  slot :inner_block, required: true
+
+  def alert(assigns) do
+    assigns =
+      assign(assigns,
+        icon:
+          Map.fetch!(
+            %{
+              info: "lucide-info",
+              success: "lucide-circle-check",
+              warning: "lucide-triangle-alert",
+              error: "lucide-circle-alert"
+            },
+            assigns.kind
+          ),
+        style:
+          Map.fetch!(
+            %{
+              info: "alert-info",
+              success: "alert-success",
+              warning: "alert-warning",
+              error: "alert-error"
+            },
+            assigns.kind
+          )
+      )
+
+    ~H"""
+    <div
+      id={@id}
+      role={if(@kind == :error, do: "alert", else: "status")}
+      class={["alert alert-soft items-start text-sm", @style, @class]}
+    >
+      <.icon name={@icon} class="size-5 shrink-0" />
+      <div>
+        <p :if={@title} class="font-semibold">{@title}</p>
+        <div>{render_slot(@inner_block)}</div>
+      </div>
+    </div>
+    """
   end
 
   @doc """

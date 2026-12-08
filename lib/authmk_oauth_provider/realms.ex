@@ -14,9 +14,18 @@ defmodule AuthmkOAuthProvider.Realms do
   import Ecto.Query
 
   alias Authmk.Context
-  alias Authmk.Plugins.Organization
+  alias Authmk.Plugins.{JWT, Organization}
   alias AuthmkOAuthProvider.{Auth, Config, Repo}
-  alias AuthmkOAuthProvider.Realms.{BruteForcePolicy, EmailSettings, PasswordPolicy, Realm}
+
+  alias AuthmkOAuthProvider.Realms.{
+    BruteForcePolicy,
+    EmailSettings,
+    LocalizationSettings,
+    LoginSettings,
+    OAuthSettings,
+    PasswordPolicy,
+    Realm
+  }
 
   @master "master"
 
@@ -54,6 +63,55 @@ defmodule AuthmkOAuthProvider.Realms do
   def email_settings(%Realm{id: id}),
     do: Repo.get(EmailSettings, id) || %EmailSettings{realm_id: id}
 
+  @doc "The realm's languages (the defaults when the realm has none)."
+  @spec localization_settings(Realm.t()) :: LocalizationSettings.t()
+  def localization_settings(%Realm{id: id}),
+    do: Repo.get(LocalizationSettings, id) || %LocalizationSettings{realm_id: id}
+
+  @doc "Changes a realm's languages."
+  @spec update_localization_settings(Realm.t(), map()) ::
+          {:ok, LocalizationSettings.t()} | {:error, Ecto.Changeset.t()}
+  def update_localization_settings(%Realm{} = realm, attrs) do
+    realm
+    |> localization_settings()
+    |> LocalizationSettings.changeset(attrs)
+    |> Repo.insert_or_update()
+  end
+
+  @doc "The realm's login settings (the defaults when the realm has none)."
+  @spec login_settings(Realm.t() | String.t()) :: LoginSettings.t()
+  def login_settings(%Realm{id: id}), do: login_settings(id)
+
+  def login_settings(id) when is_binary(id),
+    do: Repo.get(LoginSettings, id) || %LoginSettings{realm_id: id}
+
+  @doc "Changes a realm's login settings."
+  @spec update_login_settings(Realm.t(), map()) ::
+          {:ok, LoginSettings.t()} | {:error, Ecto.Changeset.t()}
+  def update_login_settings(%Realm{} = realm, attrs) do
+    realm
+    |> login_settings()
+    |> LoginSettings.changeset(attrs)
+    |> Repo.insert_or_update()
+  end
+
+  @doc "The realm's OAuth settings (the defaults when the realm has none)."
+  @spec oauth_settings(Realm.t() | String.t()) :: OAuthSettings.t()
+  def oauth_settings(%Realm{id: id}), do: oauth_settings(id)
+
+  def oauth_settings(id) when is_binary(id),
+    do: Repo.get(OAuthSettings, id) || %OAuthSettings{realm_id: id}
+
+  @doc "Changes a realm's OAuth settings."
+  @spec update_oauth_settings(Realm.t(), map()) ::
+          {:ok, OAuthSettings.t()} | {:error, Ecto.Changeset.t()}
+  def update_oauth_settings(%Realm{} = realm, attrs) do
+    realm
+    |> oauth_settings()
+    |> OAuthSettings.changeset(attrs)
+    |> Repo.insert_or_update()
+  end
+
   @doc """
   Creates a realm from `attrs` (`Realm` fields; `name` is required), with
   its organization and default policies.
@@ -76,9 +134,21 @@ defmodule AuthmkOAuthProvider.Realms do
            store(Authmk.Store.insert(ctx(), :organization, %{name: display_name, slug: name})),
          {:ok, realm} <- Repo.insert(Ecto.Changeset.change(changeset, id: organization.id)),
          {:ok, _policy} <- Repo.insert(%PasswordPolicy{realm_id: realm.id}),
-         {:ok, _policy} <- Repo.insert(%BruteForcePolicy{realm_id: realm.id}) do
+         {:ok, _policy} <- Repo.insert(%BruteForcePolicy{realm_id: realm.id}),
+         :ok <- create_keys(realm) do
       {:ok, realm}
     end
+  end
+
+  # The realm's signing keys, one per algorithm, made now so its JWKS is
+  # complete before it signs anything. authmk makes a key the first time it
+  # signs with it, so each signs an empty token here.
+  defp create_keys(%Realm{id: id}) do
+    ctx = %{ctx() | tenant: id}
+
+    Enum.each(JWT.algorithms(ctx), fn algorithm ->
+      {:ok, _token} = JWT.sign_claims(ctx, %{}, %{}, algorithm)
+    end)
   end
 
   # The organization's slug is unique too: check first, so a taken name is a

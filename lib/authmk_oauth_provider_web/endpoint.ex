@@ -50,6 +50,7 @@ defmodule AuthmkOAuthProviderWeb.Endpoint do
     param_key: "request_logger",
     cookie_key: "request_logger"
 
+  plug :default_locale
   plug Plug.RequestId
   plug Plug.Telemetry, event_prefix: [:phoenix, :endpoint]
 
@@ -62,6 +63,13 @@ defmodule AuthmkOAuthProviderWeb.Endpoint do
   plug Plug.Head
   plug :session
   plug AuthmkOAuthProviderWeb.Router
+
+  # Requests on one connection share a process: a language picked for one
+  # (`Plugs.Locale`) must not carry over to the next.
+  defp default_locale(conn, _opts) do
+    Gettext.put_locale(AuthmkOAuthProviderWeb.Gettext, "en")
+    conn
+  end
 
   # Plug.Session's options depend on the config, so they are built at run
   # time, once.

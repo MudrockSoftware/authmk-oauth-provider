@@ -24,12 +24,38 @@ defmodule AuthmkOAuthProviderWeb.Router do
     get "/", PageController, :home
   end
 
+  # A realm's sign-in pages, where the OAuth provider sends people. Their
+  # forms post to authmk (below), which checks their origin.
+  scope "/realms/:realm", AuthmkOAuthProviderWeb do
+    pipe_through [:browser, :realm]
+
+    get "/login", LoginController, :new
+    get "/login/continue", LoginController, :continue
+    get "/consent", LoginController, :consent
+    get "/logout", LoginController, :logout
+    get "/register", LoginController, :register
+    get "/forgot-password", LoginController, :forgot_password
+    get "/reset-password", LoginController, :reset_password
+  end
+
   # authmk within a realm (the realm is its tenant). It checks origins and
   # handles its own cookies and CSRF.
-  scope "/realms/:realm" do
+  scope "/realms/:realm", AuthmkOAuthProviderWeb.Plugs do
     pipe_through :realm
 
-    match :*, "/auth/*path", AuthmkOAuthProviderWeb.Plugs.RealmAuth, []
+    match :*, "/auth/*path", RealmAuth, []
+
+    # The OAuth provider at its compatible paths, and discovery.
+    match :*, "/protocol/openid-connect/*path", OpenIDConnect, :protocol
+    get "/.well-known/:document", OpenIDConnect, :well_known
+    post "/clients-registrations/openid-connect", OpenIDConnect, :registration
+  end
+
+  # Discovery where RFC 8414 puts it for an issuer with a path.
+  scope "/.well-known/:document/realms/:realm", AuthmkOAuthProviderWeb.Plugs do
+    pipe_through :realm
+
+    get "/", OpenIDConnect, :well_known
   end
 
   # authmk without a realm: links that aren't about one (email

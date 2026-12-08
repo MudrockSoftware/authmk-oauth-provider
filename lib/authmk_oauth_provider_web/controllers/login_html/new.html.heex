@@ -1,0 +1,126 @@
+<Layouts.auth flash={@flash} realm_name={@realm_name} locale_links={@locale_links}>
+  <%= if @signed_in_user do %>
+    <div class="space-y-2">
+      <h1 class="text-2xl font-semibold">{gettext("You're signed in")}</h1>
+      <p class="text-sm text-base-content/70">
+        {gettext("You're signed in to %{realm} as %{user}.",
+          realm: @realm_name,
+          user: @signed_in_user.email
+        )}
+      </p>
+    </div>
+    <form id="sign-out-form" method="post" action={@auth_path <> "/sign-out"}>
+      <input type="hidden" name="authmk_redirect" value={"/realms/#{@realm.name}/login"} />
+      <.button variant="outline" type="submit" wide>{gettext("Sign out")}</.button>
+    </form>
+  <% else %>
+    <div class="space-y-2">
+      <h1 class="text-2xl font-semibold">{gettext("Sign in")}</h1>
+      <p :if={!@client} class="text-sm text-base-content/70">
+        {gettext("Sign in to %{realm}.", realm: @realm_name)}
+      </p>
+    </div>
+
+    <div :if={@client} class="space-y-2">
+      <p class="text-sm text-base-content/70">
+        {gettext("Sign in to continue to %{app}.",
+          app: @client[:client_name] || @client[:client_id]
+        )}
+      </p>
+      <.client_badge client={@client} />
+    </div>
+
+    <.alert :if={@notice} kind={:success} id="sign-in-notice">{@notice}</.alert>
+    <.alert :if={@error} kind={:error} id="sign-in-error">{@error}</.alert>
+
+    <form
+      id="sign-in-form"
+      method="post"
+      action={@auth_path <> "/sign-in/" <> @method}
+      class="space-y-4"
+    >
+      <input type="hidden" name="authmk_redirect" value={@redirect_to} />
+      <input type="hidden" name="authmk_error_redirect" value={@error_to} />
+
+      <%= if @method == "username" do %>
+        <.input
+          id="sign-in-username"
+          name="username"
+          value=""
+          label={gettext("Username")}
+          autocomplete="username"
+          autocapitalize="none"
+          spellcheck="false"
+          required
+        />
+      <% else %>
+        <.input
+          id="sign-in-email"
+          name="email"
+          type="email"
+          value=""
+          label={gettext("Email")}
+          autocomplete="username"
+          required
+        />
+      <% end %>
+
+      <p :if={@settings.reset_password_allowed} class="-mb-2 text-right text-sm">
+        <.link id="forgot-password" class="link" href={"/realms/#{@realm.name}/forgot-password"}>
+          {gettext("Forgot your password?")}
+        </.link>
+      </p>
+      <.input
+        id="sign-in-password"
+        name="password"
+        type="password"
+        value=""
+        label={gettext("Password")}
+        autocomplete="current-password"
+        required
+      />
+
+      <.input
+        :if={@remember_me}
+        id="sign-in-remember-me"
+        name="remember_me"
+        type="checkbox"
+        value={false}
+        label={gettext("Remember me")}
+      />
+
+      <.button variant="primary" type="submit" wide>{gettext("Sign in")}</.button>
+    </form>
+
+    <p :if={@settings.registration_allowed} class="text-center text-sm">
+      {gettext("New here?")}
+      <.link
+        id="register"
+        class="link"
+        href={"/realms/#{@realm.name}/register" <> query(oauth_query: @oauth_query, client_id: @client_id)}
+      >
+        {gettext("Create an account")}
+      </.link>
+    </p>
+
+    <p class="text-center text-sm">
+      <%= if @method == "username" do %>
+        <.link
+          id="sign-in-with-email"
+          class="link"
+          href={"/realms/#{@realm.name}/login" <> query(oauth_query: @oauth_query, client_id: @client_id)}
+        >
+          {gettext("Sign in with your email instead")}
+        </.link>
+      <% else %>
+        <.link
+          id="sign-in-with-username"
+          class="link"
+          href={"/realms/#{@realm.name}/login" <> query(oauth_query: @oauth_query, client_id: @client_id, method: "username")}
+        >
+          {gettext("Sign in with your username instead")}
+        </.link>
+      <% end %>
+    </p>
+  <% end %>
+</Layouts.auth>

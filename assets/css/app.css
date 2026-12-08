@@ -21,7 +21,7 @@
   include:
     rootcolor, svg, rootscrollgutter, properties, scrollbar, rootscrolllock,
     radius, button, link, menu, dropdown, badge, alert, toast, fieldset,
-    label, input, select, textarea, checkbox, table, list, navbar, card;
+    label, input, select, textarea, checkbox, table, list, navbar, card, drawer;
 }
 
 @plugin "daisyui/theme" {
@@ -113,6 +113,13 @@
       @slot;
     }
   }
+}
+
+/* The consoles' compact density: smaller controls (DESIGN_GUIDE §11). */
+[data-density="compact"] {
+  --size-field: 0.21rem;
+  --size-selector: 0.21rem;
+  font-size: 0.875rem;
 }
 
 /* Add variants based on LiveView classes */

@@ -63,7 +63,7 @@ Erlang distribution is off (`RELEASE_DISTRIBUTION=none`): no EPMD port and no co
 - Secrets in the config file can be inline, in a file (`*_file`, absolute path), or in an environment variable (`*_env`). They are held in a struct whose `inspect/1` hides the value, so they cannot reach logs or crash reports by accident, and `config show` redacts them.
 - Stored hashed (never reversible): passwords (Argon2id), tokens, authorization codes, client secrets, recovery codes.
 - Encrypted at rest with a key from the config: realm signing keys, upstream IdP tokens and secrets, SMTP and LDAP passwords. (Phases 1–2 and 7.)
-- Keys rotate with active, passive, and disabled states, so tokens signed by a retired key stay verifiable until they expire.
+- Each realm gets its signing keys (RS256, ES256, EdDSA) when it is created, private halves encrypted with authmk's secret. Keys don't rotate yet; rotation with active, passive, and disabled states needs authmk (ROADMAP §3, A6).
 - authmk's secret is derived from `secret_key_base` (`Plug.Crypto.KeyGenerator`, its own salt), so operators keep one secret. It encrypts the realm signing keys at rest and signs authmk's links and requests. Changing `secret_key_base` ends every session and makes the stored signing keys unreadable: realms get new keys, and tokens signed with the old ones stop verifying. Realms' SMTP passwords become unreadable too, and must be entered again.
 
 ## 6. Realms and the Shared User Pool
@@ -78,7 +78,19 @@ Realms are authmk organizations over one server-wide pool of users; a user joins
 - User profile values belong to a realm, not to the server-wide user: a realm never sees another's, and a user's values go when they leave the realm. Values are checked against the realm's attribute definitions, and unknown attributes are refused. Validation patterns set by realm admins run with PCRE's match limit, so a pattern that backtracks badly fails the value instead of tying up the server.
 - A realm sends password reset links only to its enabled members; anyone else gets the answer an unknown address gets. Reset requests outside a realm are refused.
 
-## 7. Email
+## 7. OAuth Clients and Sign-in Pages
+
+- Clients are made by operators (`<name>ctl client create`, later the admin console) or, only where a realm turns it on, through dynamic registration. `client_registration` is `off` by default; `authenticated` takes clients from the realm's signed-in members; `open` takes public clients from anyone, as MCP clients expect, and anyone can then put a client name and logo of their choosing on the realm's consent page. Registered clients must ask for consent: they never skip it.
+- A client gets tokens only through the grants its settings allow: bearer-only clients never get any, and the client credentials grant needs `service_accounts`. authmk checks the client's credentials; the check of the grant comes first, so it tells an unauthenticated caller only whether that `client_id` may use that grant.
+- Access tokens carry the user's profile and email claims for the scopes granted, and `allowed-origins` with the `web-origins` scope. They are JWTs any holder can read: don't grant scopes whose claims a client's browser code shouldn't see.
+- Client secrets are shown once (on creation and rotation) and stored hashed. Rotation ends the old secret at once; a grace period needs authmk (A21).
+- The sign-in, consent, and sign-out pages are plain HTML forms that post to authmk's endpoints within the realm. authmk checks each post's `Origin` against the server's public URL instead of a CSRF token, and the requests they carry (`oauth_query`, `logout_query`) are signed by authmk and expire after 10 minutes. Their redirect targets (`authmk_redirect`) must be relative paths or trusted origins. The pages send `Cache-Control: no-store` and `frame-ancestors 'none'`.
+- The consent page shows a client's logo from its own URL: the user's browser fetches it, without a referrer.
+- Registration is off unless a realm turns it on (`Realms.LoginSettings`). When it is on, anyone can create an account in the realm; the realm's password policy and profile attributes are checked, and with `verify_email` the account can't sign in until its email address is verified. Because users are shared between realms, registering an address that already has an account in another realm fails with authmk's `user_already_exists`, which tells the caller the address is known to the server.
+- The forgot-password page answers the same whether or not the address has an account. Reset links are sent only to the realm's enabled members.
+- The language picker's choice is kept in a `locale` cookie (`HttpOnly`, `SameSite=Lax`, `Secure` with an https public URL, one year). It holds only a locale code from the realm's list; other values are ignored. Each request starts in English, so a language picked on one request never carries over to another on the same connection.
+
+## 8. Email
 
 - Email goes out through the SMTP server in `[email]`, or a realm's own when the operator allows it (`[email] realm_servers`, off by default: a realm admin who can set an SMTP host can make the server connect to any host it can reach).
 - The SMTP server's certificate is verified against the system's CA certificates, with STARTTLS (required, not opportunistic) or implicit TLS. `security = "none"` sends in plain text, credentials included; it is meant for a relay on the same host.
@@ -86,7 +98,7 @@ Realms are authmk organizations over one server-wide pool of users; a user joins
 - Sender names and addresses set by realm admins are checked: addresses must be valid, and names can't contain line breaks or other control characters (no header injection).
 - Logs of failed deliveries name the kind of email and the SMTP error type only: never addresses, links, or the SMTP server's reply.
 
-## 8. Logs and Telemetry
+## 9. Logs and Telemetry
 
 - No tokens, passwords, secrets, or personal data in logs or telemetry.
 - Request parameters in logs are filtered by an allow-list (`config :phoenix, :filter_parameters`); everything else shows as `[FILTERED]`.
@@ -94,12 +106,12 @@ Realms are authmk organizations over one server-wide pool of users; a user joins
 - Telemetry metadata goes through `AuthmkOAuthProvider.Telemetry`, which keeps only the listed keys and only atoms and short identifiers. Metric labels are route patterns, realm names, client IDs, and enums.
 - Each request carries a `request_id` (also returned as `x-request-id`) for correlating logs without personal data.
 
-## 9. Rules for Every Change
+## 10. Rules for Every Change
 
 - Atoms are never created from untrusted input.
 - Outbound HTTP uses Req, never follows redirects, and blocks private, loopback, and link-local addresses unless an admin allows them (SSRF).
 - Every parser of untrusted input (JWT, TOML, SAML XML, LDAP) has size and depth limits, and gets property-based or fuzz tests.
 - Comparisons of secrets are constant-time.
 - Login, registration, and reset give the same answers and timing whether or not the account exists.
-- Every form is CSRF-protected; every credential endpoint is rate-limited and brute-force protected.
+- Every form is CSRF-protected (a token for the server's own forms; an `Origin` check for forms posting to authmk); every credential endpoint is rate-limited and brute-force protected.
 - Dependencies: npm packages at least 3 days old (`minimumReleaseAge`), lockfiles committed, `mix hex.audit` in CI.

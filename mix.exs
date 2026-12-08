@@ -15,7 +15,8 @@ defmodule AuthmkOAuthProvider.MixProject do
       dialyzer: [
         plt_local_path: "priv/plts",
         plt_core_path: "priv/plts",
-        plt_add_apps: [:mix, :ex_unit]
+        plt_add_apps: [:mix, :ex_unit],
+        ignore_warnings: ".dialyzer_ignore.exs"
       ],
       test_coverage: [summary: [threshold: 85]],
       releases: releases(),

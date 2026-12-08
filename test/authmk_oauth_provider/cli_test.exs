@@ -4,7 +4,7 @@ defmodule AuthmkOAuthProvider.CLITest do
 
   import ExUnit.CaptureIO
 
-  alias AuthmkOAuthProvider.{CLI, Realms}
+  alias AuthmkOAuthProvider.{CLI, Clients, Realms}
 
   @moduletag :tmp_dir
   @secret String.duplicate("s", 64)
@@ -104,6 +104,99 @@ defmodule AuthmkOAuthProvider.CLITest do
              run(args ++ ["--password-file", Path.join(dir, "missing")])
 
     assert {2, "", "unknown command: admin create" <> _} = run(args ++ ["--bogus"])
+  end
+
+  test "realms, members, and clients", %{tmp_dir: dir} do
+    path = write_config(dir)
+    password_file = Path.join(dir, "password")
+    File.write!(password_file, "an admin password\n")
+    config = ["--config", path]
+
+    assert {0, "realm acme created\n", ""} =
+             run(config ++ ["realm", "create", "acme", "--display-name", "Acme Corp"])
+
+    assert {1, "", "realm create failed: name has already been taken\n"} =
+             run(config ++ ["realm", "create", "acme"])
+
+    assert {0, list, ""} = run(config ++ ["realm", "list"])
+    assert list =~ "acme\tenabled\tAcme Corp\n"
+    assert list =~ "master\tenabled"
+
+    {0, _out, ""} =
+      run(config ++ ["admin", "create", "root@example.com", "--password-file", password_file])
+
+    assert {0, "root@example.com: member of acme\n", ""} =
+             run(config ++ ["member", "add", "acme", "root@example.com"])
+
+    assert {1, "", "no user with the email nobody@example.com\n"} =
+             run(config ++ ["member", "add", "acme", "nobody@example.com"])
+
+    assert {1, "", "no realm named initech\n"} = run(config ++ ["client", "list", "initech"])
+
+    assert {0, created, ""} =
+             run(
+               config ++
+                 [
+                   "client",
+                   "create",
+                   "acme",
+                   "grafana-web",
+                   "--name",
+                   "Grafana",
+                   "--redirect-uri",
+                   "https://grafana.test/login/generic_oauth",
+                   "--redirect-uri",
+                   "https://grafana.test/other",
+                   "--web-origin",
+                   "+"
+                 ]
+             )
+
+    assert ["client grafana-web created in realm acme", "secret: " <> secret, ""] =
+             String.split(created, "\n")
+
+    client = Clients.get(Realms.get_by_name("acme"), "grafana-web")
+    assert length(client.redirect_uris) == 2
+    assert client.web_origins == ["+"]
+
+    assert {0, "client spa-portal created in realm acme\n", ""} =
+             run(
+               config ++
+                 [
+                   "client",
+                   "create",
+                   "acme",
+                   "spa-portal",
+                   "--public",
+                   "--redirect-uri",
+                   "http://localhost:5173/cb"
+                 ]
+             )
+
+    assert {1, "", "client create failed: " <> _} =
+             run(
+               config ++
+                 ["client", "create", "acme", "bad-client", "--redirect-uri", "http://x.test"]
+             )
+
+    assert {0, listed, ""} = run(config ++ ["client", "list", "acme"])
+    assert listed =~ "grafana-web\tconfidential\tenabled\tGrafana\n"
+    assert listed =~ "spa-portal\tpublic\tenabled"
+
+    assert {0, "secret: " <> rotated, ""} =
+             run(config ++ ["client", "rotate-secret", "acme", "grafana-web"])
+
+    refute String.trim(rotated) == secret
+    assert {1, "", _} = run(config ++ ["client", "rotate-secret", "acme", "spa-portal"])
+
+    assert {1, "", "no client nope-nope" <> _} =
+             run(config ++ ["client", "delete", "acme", "nope-nope"])
+
+    assert {0, "client spa-portal deleted\n", ""} =
+             run(config ++ ["client", "delete", "acme", "spa-portal"])
+
+    assert {2, "", _} = run(config ++ ["client", "create", "acme", "x-client", "--bogus"])
+    assert {2, "", _} = run(config ++ ["realm", "create", "x", "--bogus"])
   end
 
   test "health reports a server that is not running", %{tmp_dir: dir} do

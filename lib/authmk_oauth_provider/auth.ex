@@ -13,6 +13,9 @@ defmodule AuthmkOAuthProvider.Auth do
   `/realms/{realm}/auth/*` with the realm as tenant, and at `/auth/*`
   without one, for links that are not about a realm (email verification,
   password reset). Signing in needs a realm (`AuthmkOAuthProvider.Realms.Policy`).
+  The OAuth provider's endpoints are also served, and advertised, at their
+  compatible paths (`/realms/{realm}/protocol/openid-connect/*` and
+  `/realms/{realm}/.well-known/*`, `AuthmkOAuthProviderWeb.Plugs.OpenIDConnect`).
 
   The options that come from the TOML file (secret, base URL) are put in
   the application environment before this module starts
@@ -46,14 +49,26 @@ defmodule AuthmkOAuthProvider.Auth do
       # Keys per realm. RS256 is what most relying parties support.
       {Authmk.Plugins.JWT,
        algorithm: "RS256", extra_algorithms: ["ES256", "EdDSA"], tenants: true},
-      {Authmk.Plugins.OAuthProvider,
-       tenants: true,
-       jwt_access_tokens: true,
-       issuer: &__MODULE__.issuer/1,
-       login_page: &__MODULE__.login_page/1,
-       consent_page: &__MODULE__.consent_page/1,
-       reference_access: &__MODULE__.member_access?/3,
-       scopes: ["openid", "profile", "email", "offline_access"]}
+      {
+        Authmk.Plugins.OAuthProvider,
+        # Each realm decides whether, and for whom (Realms.OAuthSettings,
+        # enforced by Realms.Policy).
+        tenants: true,
+        jwt_access_tokens: true,
+        issuer: &__MODULE__.issuer/1,
+        endpoint_url: &__MODULE__.endpoint_url/2,
+        metadata: &__MODULE__.metadata/1,
+        login_page: &__MODULE__.login_page/1,
+        consent_page: &__MODULE__.consent_page/1,
+        logout_page: &__MODULE__.logout_page/1,
+        reference_access: &__MODULE__.member_access?/3,
+        client_options: &__MODULE__.client_options/2,
+        claims: &__MODULE__.claims/1,
+        access_token_claims: &__MODULE__.access_token_claims/1,
+        allow_dynamic_client_registration: true,
+        allow_unauthenticated_client_registration: true,
+        scopes: ~w(openid profile email address phone offline_access roles web-origins acr basic)
+      }
     ]
 
   @doc """
@@ -89,7 +104,25 @@ defmodule AuthmkOAuthProvider.Auth do
   defdelegate issuer(ctx), to: Resolver
 
   @doc false
+  defdelegate endpoint_url(name, ctx), to: Resolver
+
+  @doc false
+  defdelegate metadata(document), to: Resolver
+
+  @doc false
   defdelegate login_page(ctx), to: Resolver
+
+  @doc false
+  defdelegate logout_page(ctx), to: Resolver
+
+  @doc false
+  defdelegate client_options(client, ctx), to: AuthmkOAuthProvider.Clients, as: :options
+
+  @doc false
+  defdelegate claims(data), to: AuthmkOAuthProvider.Claims
+
+  @doc false
+  defdelegate access_token_claims(data), to: AuthmkOAuthProvider.Claims
 
   @doc false
   defdelegate consent_page(ctx), to: Resolver

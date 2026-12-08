@@ -75,9 +75,95 @@ defmodule AuthmkOAuthProvider.Realms.Resolver do
     end
   end
 
+  # The provider's endpoints at their compatible paths, under
+  # `/realms/{realm}/protocol/openid-connect/`: authmk's name for each, its
+  # path there, and its path in authmk.
+  @endpoints [
+    {:oauth2_authorize, ["auth"], ["oauth2", "authorize"]},
+    {:oauth2_token, ["token"], ["oauth2", "token"]},
+    {:oauth2_introspect, ["token", "introspect"], ["oauth2", "introspect"]},
+    {:oauth2_userinfo, ["userinfo"], ["oauth2", "userinfo"]},
+    {:oauth2_end_session, ["logout"], ["oauth2", "end-session"]},
+    {:oauth2_revoke, ["revoke"], ["oauth2", "revoke"]},
+    {:oauth2_par, ["ext", "par", "request"], ["oauth2", "par"]},
+    {:jwks, ["certs"], ["jwks"]}
+  ]
+
+  @protocol_path "/protocol/openid-connect"
+
+  # Dynamic client registration (RFC 7591), at its compatible path.
+  @registration_path "/clients-registrations/openid-connect"
+
+  @doc """
+  The OAuth provider's `endpoint_url`: the compatible URL of one of its
+  endpoints in the context's realm, or `nil` to keep authmk's.
+  """
+  @spec endpoint_url(atom(), Authmk.Context.t()) :: String.t() | nil
+  def endpoint_url(:oauth2_register, ctx) do
+    case context_realm(ctx) do
+      %Realm{} = realm -> realm_url(realm) <> @registration_path
+      nil -> nil
+    end
+  end
+
+  def endpoint_url(name, ctx) do
+    with {^name, path, _authmk} <- List.keyfind(@endpoints, name, 0),
+         %Realm{} = realm <- context_realm(ctx) do
+      Enum.join([realm_url(realm) <> @protocol_path | path], "/")
+    else
+      _other -> nil
+    end
+  end
+
+  @doc """
+  authmk's path for a path under `/realms/{realm}/protocol/openid-connect/`
+  (as segments), or `nil` for one that isn't served there.
+  """
+  @spec authmk_path([String.t()]) :: [String.t()] | nil
+  def authmk_path(path) do
+    case List.keyfind(@endpoints, path, 1) do
+      {_name, ^path, authmk} -> authmk
+      nil -> nil
+    end
+  end
+
+  @doc """
+  The OAuth provider's `metadata`: the discovery document with the claims
+  this server adds (`AuthmkOAuthProvider.Claims`), and without the
+  registration endpoint in realms that don't take registrations. The
+  document names its realm only through its issuer.
+  """
+  @spec metadata(map()) :: map()
+  def metadata(%{issuer: issuer} = document) do
+    document =
+      case document do
+        %{claims_supported: claims} ->
+          extra = AuthmkOAuthProvider.Claims.supported() ++ ["preferred_username", "typ"]
+          %{document | claims_supported: Enum.uniq(claims ++ extra)}
+
+        document ->
+          document
+      end
+
+    if registration?(issuer), do: document, else: Map.delete(document, :registration_endpoint)
+  end
+
+  defp registration?(issuer) do
+    with [_base, name] <- String.split(issuer, "/realms/", parts: 2),
+         %Realm{} = realm <- Realms.get_by_name(name) do
+      Realms.oauth_settings(realm).client_registration != :off
+    else
+      _other -> false
+    end
+  end
+
   @doc "The OAuth provider's `login_page`: the realm's sign-in page."
   @spec login_page(Authmk.Context.t()) :: String.t()
   def login_page(ctx), do: page(ctx, "/login")
+
+  @doc "The OAuth provider's `logout_page`: the realm's sign-out confirmation."
+  @spec logout_page(Authmk.Context.t()) :: String.t()
+  def logout_page(ctx), do: page(ctx, "/logout")
 
   @doc "The OAuth provider's `consent_page`: the realm's consent page."
   @spec consent_page(Authmk.Context.t()) :: String.t()

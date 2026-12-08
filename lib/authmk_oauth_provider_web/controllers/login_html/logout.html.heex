@@ -1,0 +1,39 @@
+<Layouts.auth flash={@flash} realm_name={@realm_name} locale_links={@locale_links}>
+  <div class="space-y-4">
+    <h1 class="text-2xl font-semibold">{gettext("Sign out?")}</h1>
+    <p class="text-sm text-base-content/70">
+      <%= if @client do %>
+        {gettext("%{app} asks to sign you out of %{realm}.",
+          app: @client[:client_name] || @client[:client_id],
+          realm: @realm_name
+        )}
+      <% else %>
+        {gettext("You're about to sign out of %{realm}.", realm: @realm_name)}
+      <% end %>
+    </p>
+  </div>
+
+  <.alert :if={@error} kind={:error} id="logout-error">{@error}</.alert>
+
+  <form
+    id="logout-form"
+    method="post"
+    action={@auth_path <> "/oauth2/end-session/confirm"}
+    class="flex gap-3"
+  >
+    <input type="hidden" name="logout_query" value={@logout_query} />
+    <input type="hidden" name="authmk_redirect" value={"/realms/#{@realm.name}/login"} />
+    <input type="hidden" name="authmk_error_redirect" value={@error_to} />
+    <.button
+      id="logout-cancel"
+      variant="outline"
+      href={"/realms/#{@realm.name}/login"}
+      class="flex-1"
+    >
+      {gettext("Stay signed in")}
+    </.button>
+    <.button id="logout-confirm" variant="primary" type="submit" class="flex-1">
+      {gettext("Sign out")}
+    </.button>
+  </form>
+</Layouts.auth>

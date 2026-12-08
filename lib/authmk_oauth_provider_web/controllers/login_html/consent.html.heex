@@ -1,0 +1,66 @@
+<Layouts.auth flash={@flash} realm_name={@realm_name} locale_links={@locale_links}>
+  <div class="space-y-4">
+    <h1 class="text-2xl font-semibold">{gettext("Allow access?")}</h1>
+    <.client_badge client={@client} />
+  </div>
+
+  <.alert :if={@error} kind={:error} id="consent-error">{@error}</.alert>
+
+  <div :if={@scopes != []} class="space-y-2">
+    <p class="text-sm text-base-content/70">{gettext("This app wants to see:")}</p>
+    <ul id="consent-scopes" class="space-y-2 text-sm">
+      <li
+        :for={{scope, description} <- @scopes}
+        id={"scope-#{scope}"}
+        class="flex items-center gap-2"
+      >
+        <.icon name="lucide-check" class="size-4 text-primary" />
+        {description}
+      </li>
+    </ul>
+  </div>
+
+  <ul :if={@client && (@client[:policy_uri] || @client[:tos_uri])} class="space-y-1 text-sm">
+    <li :if={@client[:policy_uri]}>
+      <a id="client-policy" class="link" href={@client[:policy_uri]} rel="noopener noreferrer">
+        {gettext("Read the app's privacy policy")}
+      </a>
+    </li>
+    <li :if={@client[:tos_uri]}>
+      <a id="client-terms" class="link" href={@client[:tos_uri]} rel="noopener noreferrer">
+        {gettext("Read the app's terms")}
+      </a>
+    </li>
+  </ul>
+
+  <form
+    id="consent-form"
+    method="post"
+    action={@auth_path <> "/oauth2/consent"}
+    class="flex gap-3"
+  >
+    <input type="hidden" name="oauth_query" value={@oauth_query} />
+    <input type="hidden" name="authmk_redirect" value={"/realms/#{@realm.name}/login"} />
+    <input type="hidden" name="authmk_error_redirect" value={@error_to} />
+    <.button
+      id="consent-deny"
+      variant="outline"
+      type="submit"
+      name="accept"
+      value="false"
+      class="flex-1"
+    >
+      {gettext("Deny")}
+    </.button>
+    <.button
+      id="consent-allow"
+      variant="primary"
+      type="submit"
+      name="accept"
+      value="true"
+      class="flex-1"
+    >
+      {gettext("Allow")}
+    </.button>
+  </form>
+</Layouts.auth>

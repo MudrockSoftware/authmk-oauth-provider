@@ -1,0 +1,83 @@
+<Layouts.auth flash={@flash} realm_name={@realm_name} locale_links={@locale_links}>
+  <%= if @check_email do %>
+    <div class="space-y-2">
+      <h1 class="text-2xl font-semibold">{gettext("Check your email")}</h1>
+      <p class="text-sm text-base-content/70">
+        {gettext("We've sent you a link to verify your email address. Open it, then sign in.")}
+      </p>
+    </div>
+    <.button id="back-to-sign-in" variant="outline" href={"/realms/#{@realm.name}/login"} wide>
+      {gettext("Back to sign in")}
+    </.button>
+  <% else %>
+    <div class="space-y-2">
+      <h1 class="text-2xl font-semibold">{gettext("Create an account")}</h1>
+      <p class="text-sm text-base-content/70">
+        {gettext("Join %{realm}.", realm: @realm_name)}
+      </p>
+    </div>
+
+    <.alert :if={@error} kind={:error} id="register-error">{@error}</.alert>
+
+    <form
+      id="register-form"
+      method="post"
+      action={@auth_path <> "/sign-up/email"}
+      class="space-y-4"
+    >
+      <input type="hidden" name="authmk_redirect" value={@redirect_to} />
+      <input type="hidden" name="authmk_error_redirect" value={@error_to} />
+
+      <.input
+        id="register-name"
+        name="name"
+        value=""
+        label={gettext("Name")}
+        autocomplete="name"
+        required
+      />
+      <.input
+        id="register-email"
+        name="email"
+        type="email"
+        value=""
+        label={gettext("Email")}
+        autocomplete="email"
+        required
+      />
+      <.input
+        id="register-password"
+        name="password"
+        type="password"
+        value=""
+        label={gettext("Password")}
+        autocomplete="new-password"
+        minlength="8"
+        required
+      />
+
+      <.input
+        :for={attribute <- @attributes}
+        id={"register-attribute-#{attribute.name}"}
+        name={"attributes[#{attribute.name}]"}
+        type={input_type(attribute)}
+        value=""
+        label={attribute_label(attribute)}
+        required={attribute.registration == :required}
+      />
+
+      <.button variant="primary" type="submit" wide>{gettext("Create account")}</.button>
+    </form>
+
+    <p class="text-center text-sm">
+      {gettext("Already have an account?")}
+      <.link
+        id="sign-in-instead"
+        class="link"
+        href={"/realms/#{@realm.name}/login" <> query(oauth_query: @oauth_query, client_id: @client_id)}
+      >
+        {gettext("Sign in")}
+      </.link>
+    </p>
+  <% end %>
+</Layouts.auth>

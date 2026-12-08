@@ -33,6 +33,10 @@ topbar.config({barColors: {0: primary || "#6e4a7e"}, shadowColor: "rgba(0, 0, 0,
 window.addEventListener("phx:page-loading-start", _info => topbar.show(300))
 window.addEventListener("phx:page-loading-stop", _info => topbar.hide())
 
+// Forms that only carry a request on (like continuing after sign-in) go
+// at once; without JavaScript, their button does it.
+document.querySelectorAll<HTMLFormElement>("form[data-auto-submit]").forEach(form => form.requestSubmit())
+
 // connect if there are any LiveViews on the page
 liveSocket.connect()
 

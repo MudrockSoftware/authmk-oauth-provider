@@ -35,7 +35,11 @@ defmodule AuthmkOAuthProvider.Repo do
     {20_261_129_000_008, AuthmkOAuthProvider.Repo.Migrations.CreateRealmEmailSettings},
     {20_261_129_000_009, AuthmkOAuthProvider.Repo.Migrations.CreateRealmUserAttributes},
     {20_261_129_000_010, AuthmkOAuthProvider.Repo.Migrations.CreateRealmUserAttributeOptions},
-    {20_261_129_000_011, AuthmkOAuthProvider.Repo.Migrations.CreateRealmUserAttributeValues}
+    {20_261_129_000_011, AuthmkOAuthProvider.Repo.Migrations.CreateRealmUserAttributeValues},
+    {20_261_208_000_001, AuthmkOAuthProvider.Repo.Migrations.CreateRealmOAuthSettings},
+    {20_261_208_000_002, AuthmkOAuthProvider.Repo.Migrations.CreateRealmClientSettings},
+    {20_261_208_000_003, AuthmkOAuthProvider.Repo.Migrations.CreateRealmLoginSettings},
+    {20_261_208_000_004, AuthmkOAuthProvider.Repo.Migrations.CreateRealmLocalizationSettings}
   ]
 
   @doc "The migrations, in order, as `{version, module}`."

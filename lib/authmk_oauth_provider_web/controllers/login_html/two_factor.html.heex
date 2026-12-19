@@ -1,0 +1,77 @@
+<Layouts.auth
+  flash={@flash}
+  realm_name={@realm_name}
+  locale_links={@locale_links}
+  branding={@branding}
+>
+  <div class="space-y-2">
+    <h1 class="text-2xl font-semibold">{gettext("Two-factor authentication")}</h1>
+    <p :if={!@restart? && @method == "totp"} class="text-sm text-base-content/70">
+      {gettext("Enter the 6-digit code from your authenticator app.")}
+    </p>
+    <p :if={!@restart? && @method == "backup_code"} class="text-sm text-base-content/70">
+      {gettext(
+        "Enter one of the backup codes you saved when you turned on two-factor authentication. Each code works once."
+      )}
+    </p>
+  </div>
+
+  <.alert :if={@error} kind={:error} id="two-factor-error">{@error}</.alert>
+
+  <%= if @restart? do %>
+    <.button id="two-factor-restart" variant="primary" href={@login_path} wide>
+      {gettext("Sign in again")}
+    </.button>
+  <% else %>
+    <form id="two-factor-form" method="post" action={@auth_path <> @action} class="space-y-4">
+      <input type="hidden" name="authmk_redirect" value={@redirect_to} />
+      <input type="hidden" name="authmk_error_redirect" value={@error_to} />
+
+      <.input
+        :if={@method == "totp"}
+        id="two-factor-code"
+        name="code"
+        value=""
+        label={gettext("Code")}
+        inputmode="numeric"
+        pattern="[0-9]{6}"
+        maxlength="6"
+        autocomplete="one-time-code"
+        autofocus
+        required
+      />
+      <.input
+        :if={@method == "backup_code"}
+        id="two-factor-code"
+        name="code"
+        value=""
+        label={gettext("Backup code")}
+        autocomplete="off"
+        autocapitalize="none"
+        spellcheck="false"
+        autofocus
+        required
+      />
+
+      <.input
+        id="two-factor-trust-device"
+        name="trust_device"
+        type="checkbox"
+        value={false}
+        label={gettext("Don't ask again on this browser for 30 days")}
+      />
+
+      <.button variant="primary" type="submit" wide>{gettext("Verify")}</.button>
+    </form>
+
+    <p class="text-center text-sm">
+      <.link id="two-factor-other-method" class="link" href={@other_method_path}>
+        <%= if @method == "totp" do %>
+          {gettext("Use a backup code instead")}
+        <% else %>
+          {gettext("Use your authenticator app instead")}
+        <% end %>
+      </.link>
+    </p>
+  <% end %>
+</Layouts.auth>

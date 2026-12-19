@@ -18,6 +18,7 @@ defmodule AuthmkOAuthProvider.Realms do
   alias AuthmkOAuthProvider.{Auth, Config, Repo}
 
   alias AuthmkOAuthProvider.Realms.{
+    Branding,
     BruteForcePolicy,
     EmailSettings,
     LocalizationSettings,
@@ -92,6 +93,19 @@ defmodule AuthmkOAuthProvider.Realms do
     realm
     |> login_settings()
     |> LoginSettings.changeset(attrs)
+    |> Repo.insert_or_update()
+  end
+
+  @doc "The realm's branding (none when the realm has set none)."
+  @spec branding(Realm.t()) :: Branding.t()
+  def branding(%Realm{id: id}), do: Repo.get(Branding, id) || %Branding{realm_id: id}
+
+  @doc "Changes a realm's branding."
+  @spec update_branding(Realm.t(), map()) :: {:ok, Branding.t()} | {:error, Ecto.Changeset.t()}
+  def update_branding(%Realm{} = realm, attrs) do
+    realm
+    |> branding()
+    |> Branding.changeset(attrs)
     |> Repo.insert_or_update()
   end
 

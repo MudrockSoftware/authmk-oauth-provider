@@ -6,6 +6,8 @@ defmodule AuthmkOAuthProviderWeb.Layouts do
   """
   use AuthmkOAuthProviderWeb, :html
 
+  alias AuthmkOAuthProvider.Realms.Branding
+
   # Embed all files in layouts/* within this module.
   # The default root.html.heex file contains the HTML
   # skeleton of your application, namely HTML headers
@@ -76,15 +78,37 @@ defmodule AuthmkOAuthProviderWeb.Layouts do
     default: [],
     doc: "`{code, name, href, current?}` for the language picker"
 
+  attr :branding, Branding,
+    default: nil,
+    doc: "the realm's logo and colours"
+
   slot :inner_block, required: true
 
   def auth(assigns) do
+    assigns =
+      assign(assigns,
+        brand_style: Branding.css_variables(assigns.branding),
+        logo_url: assigns.branding && assigns.branding.logo_url
+      )
+
     ~H"""
-    <div class="flex min-h-screen flex-col bg-base-200">
+    <div
+      class="flex min-h-screen flex-col bg-base-200"
+      data-brand={@brand_style && "true"}
+      style={@brand_style}
+    >
       <.skip_link />
       <header class="flex items-center justify-between gap-4 px-4 py-4 sm:px-6">
         <p class="flex items-center gap-2 font-semibold">
-          <.icon name="lucide-shield-check" class="size-5 text-primary" />
+          <img
+            :if={@logo_url}
+            id="realm-logo"
+            src={@logo_url}
+            alt=""
+            referrerpolicy="no-referrer"
+            class="h-8 w-auto max-w-32 object-contain"
+          />
+          <.icon :if={!@logo_url} name="lucide-shield-check" class="size-5 text-primary" />
           <span id="realm-name">{@realm_name}</span>
         </p>
         <.theme_toggle />

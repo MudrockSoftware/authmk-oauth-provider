@@ -1,4 +1,9 @@
-<Layouts.auth flash={@flash} realm_name={@realm_name} locale_links={@locale_links}>
+<Layouts.auth
+  flash={@flash}
+  realm_name={@realm_name}
+  locale_links={@locale_links}
+  branding={@branding}
+>
   <div class="space-y-2">
     <h1 class="text-2xl font-semibold">{gettext("You're signed in")}</h1>
     <p class="text-sm text-base-content/70">{gettext("Taking you back to the app.")}</p>

@@ -146,6 +146,17 @@ defmodule AuthmkOAuthProvider.Realms.Policy do
     end
   end
 
+  # Authenticator apps show the realm the user turned 2FA on in.
+  def before_endpoint(:enable_two_factor, %Context{params: %{issuer: nil} = params} = ctx) do
+    case Resolver.context_realm(ctx) do
+      %Realm{} = realm ->
+        {:cont, %{ctx | params: %{params | issuer: realm.display_name || realm.name}}}
+
+      nil ->
+        {:cont, ctx}
+    end
+  end
+
   def before_endpoint(_endpoint, ctx), do: {:cont, ctx}
 
   # A realm sends reset links to its enabled members only.
@@ -335,9 +346,9 @@ defmodule AuthmkOAuthProvider.Realms.Policy do
     :ok
   end
 
-  @doc false
   # Runs once the password (or other credential) is right, before the
-  # session is made.
+  # session is made, and before any second factor (Realms.SignInGate).
+  @doc false
   def sign_in_challenge(user, remember_me, %Context{} = ctx) do
     case Resolver.context_realm(ctx) do
       nil ->
@@ -380,10 +391,19 @@ defmodule AuthmkOAuthProvider.Realms.Policy do
         {:error, Error.custom(:realm_required, 404, "Sign in through a realm")}
 
       realm ->
-        if (ctx.endpoint && ctx.endpoint.name in @sign_up) and
-             Realms.login_settings(realm).verify_email,
-           do: {:error, Error.new(:email_not_verified)},
-           else: {:ok, data}
+        cond do
+          # Whatever made the session (a password, a second factor, ...):
+          # only the realm's enabled members get one.
+          not Members.enabled_member?(realm.id, data.user_id) ->
+            {:error, Error.new(:invalid_credentials)}
+
+          (ctx.endpoint && ctx.endpoint.name in @sign_up) and
+              Realms.login_settings(realm).verify_email ->
+            {:error, Error.new(:email_not_verified)}
+
+          true ->
+            {:ok, data}
+        end
     end
   end
 

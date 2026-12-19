@@ -39,6 +39,37 @@ defmodule AuthmkOAuthProvider.Locales do
   end
 
   @doc """
+  The locale for a request (`conn`, or `nil` without one) in a realm with
+  `settings` (`Realms.LocalizationSettings`): the first of `preferred`
+  (explicit choices, best first), the `locale` cookie, and the tags in
+  `Accept-Language` that the realm supports, or its default.
+  """
+  @spec for_request(Plug.Conn.t() | nil, [term()], map()) :: String.t()
+  def for_request(conn, preferred, settings) do
+    candidates = preferred ++ if(conn, do: from_conn(conn), else: [])
+
+    candidates
+    |> Enum.filter(&is_binary/1)
+    |> pick(settings.supported_locales, settings.default_locale)
+  end
+
+  defp from_conn(conn) do
+    cookies = Plug.Conn.fetch_cookies(conn).cookies
+
+    accept =
+      case Plug.Conn.get_req_header(conn, "accept-language") do
+        [header | _] -> String.slice(header, 0, 500)
+        [] -> nil
+      end
+
+    [cookies[cookie()] | parse_accept_language(accept)]
+  end
+
+  @doc "The cookie that keeps the language picker's choice."
+  @spec cookie() :: String.t()
+  def cookie, do: "locale"
+
+  @doc """
   The tags in an `Accept-Language` header, best first. Tags with `q=0`
   are left out; at most 20 are read.
   """

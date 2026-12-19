@@ -31,6 +31,7 @@ defmodule AuthmkOAuthProviderWeb.Router do
 
     get "/login", LoginController, :new
     get "/login/continue", LoginController, :continue
+    get "/login/two-factor", LoginController, :two_factor
     get "/consent", LoginController, :consent
     get "/logout", LoginController, :logout
     get "/register", LoginController, :register

@@ -31,9 +31,46 @@ defmodule AuthmkOAuthProviderWeb.RealmEmailTest do
       assert_email_sent(fn email ->
         assert email.from == {"Acme Inc.", "no-reply@id.test"}
         assert email.to == [{"", "ada@example.com"}]
-        assert email.subject == "Reset your password"
+        assert email.subject == "Reset your password for Acme Inc."
         assert email.text_body =~ "http://localhost:4002/auth/reset-password/"
         assert email.html_body =~ "Acme Inc."
+      end)
+    end
+
+    test "come in the page's language, or the browser's", %{conn: conn} do
+      conn
+      |> put_req_header("origin", @origin)
+      |> post("/realms/acme/auth/request-password-reset", %{
+        email: "ada@example.com",
+        redirect_to: @origin <> "/reset",
+        locale: "tr"
+      })
+
+      assert_email_sent(fn email ->
+        assert email.subject == "Acme Inc. için parolanızı sıfırlayın"
+        assert email.html_body =~ ~s(lang="tr")
+      end)
+
+      conn
+      |> recycle()
+      |> put_req_header("accept-language", "tr-TR,en;q=0.5")
+      |> request_reset("/realms/acme/auth/request-password-reset", "ada@example.com")
+
+      assert_email_sent(subject: "Acme Inc. için parolanızı sıfırlayın")
+    end
+
+    test "carry the realm's branding", %{conn: conn, acme: acme} do
+      {:ok, _branding} =
+        Realms.update_branding(acme, %{
+          logo_url: "https://cdn.example.com/acme.png",
+          primary_color: "#0b5394"
+        })
+
+      request_reset(conn, "/realms/acme/auth/request-password-reset", "ada@example.com")
+
+      assert_email_sent(fn email ->
+        assert email.html_body =~ ~s(src="https://cdn.example.com/acme.png")
+        assert email.html_body =~ "background-color:#0b5394;color:#ffffff"
       end)
     end
 

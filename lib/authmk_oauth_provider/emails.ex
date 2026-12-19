@@ -1,7 +1,9 @@
 defmodule AuthmkOAuthProvider.Emails do
   @moduledoc """
   Sends authmk's emails (email verification, password reset, email change,
-  account deletion) for the realm they are about.
+  account deletion) for the realm they are about, from our own templates
+  (`AuthmkOAuthProviderWeb.EmailTemplates`): in the recipient's language,
+  with the realm's branding.
 
   The sender is the realm's (`Realms.EmailSettings`) or the server's
   (`[email] from_address`); the name defaults to the realm's display name.
@@ -23,8 +25,9 @@ defmodule AuthmkOAuthProvider.Emails do
   require Logger
 
   alias Authmk.Context
-  alias AuthmkOAuthProvider.{Config, Mailer, Realms}
+  alias AuthmkOAuthProvider.{Config, Locales, Mailer, Realms}
   alias AuthmkOAuthProvider.Realms.{EmailSettings, Realm, Resolver}
+  alias AuthmkOAuthProviderWeb.EmailTemplates
 
   @type kind :: :verification | :reset_password | :change_email | :delete_account
 
@@ -48,24 +51,38 @@ defmodule AuthmkOAuthProvider.Emails do
 
       opts ->
         kind
-        |> build(data, ctx, sender(email_config, realm, settings))
+        |> build(data, ctx, realm, sender(email_config, realm, settings))
         |> reply_to(settings)
         |> Mailer.deliver(opts)
         |> result(kind)
     end
   end
 
-  defp build(:verification, data, ctx, from),
-    do: Authmk.Emails.verification(data, ctx, from: from)
+  # Our own templates: in the recipient's language (the page's `locale`
+  # field, the locale cookie, Accept-Language, the realm's default), with
+  # the realm's branding.
+  defp build(kind, data, ctx, realm, from) do
+    to = if kind == :change_email, do: data.new_email, else: data.user.email
+    {name, branding, locale} = presentation(realm, ctx)
+    email = EmailTemplates.render(kind, data.url, name, branding, locale)
 
-  defp build(:reset_password, data, ctx, from),
-    do: Authmk.Emails.reset_password(data, ctx, from: from)
+    Swoosh.Email.new(to: to, from: from, subject: email.subject)
+    |> Swoosh.Email.text_body(email.text)
+    |> Swoosh.Email.html_body(email.html)
+  end
 
-  defp build(:change_email, data, ctx, from),
-    do: Authmk.Emails.change_email(data, ctx, from: from)
+  defp presentation(nil, _ctx),
+    do:
+      {Config.get().email.from_name || URI.parse(Config.get().server.public_url).host, nil, "en"}
 
-  defp build(:delete_account, data, ctx, from),
-    do: Authmk.Emails.delete_account(data, ctx, from: from)
+  defp presentation(%Realm{} = realm, ctx) do
+    preferred = [page_locale(ctx.raw_params)]
+    locale = Locales.for_request(ctx.conn, preferred, Realms.localization_settings(realm))
+    {realm_name(realm), Realms.branding(realm), locale}
+  end
+
+  defp page_locale(%{"locale" => locale}), do: locale
+  defp page_locale(_params), do: nil
 
   defp reply_to(email, %EmailSettings{reply_to: address}) when is_binary(address),
     do: Swoosh.Email.reply_to(email, address)

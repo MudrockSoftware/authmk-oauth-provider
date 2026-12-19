@@ -39,7 +39,9 @@ defmodule AuthmkOAuthProvider.Repo do
     {20_261_208_000_001, AuthmkOAuthProvider.Repo.Migrations.CreateRealmOAuthSettings},
     {20_261_208_000_002, AuthmkOAuthProvider.Repo.Migrations.CreateRealmClientSettings},
     {20_261_208_000_003, AuthmkOAuthProvider.Repo.Migrations.CreateRealmLoginSettings},
-    {20_261_208_000_004, AuthmkOAuthProvider.Repo.Migrations.CreateRealmLocalizationSettings}
+    {20_261_208_000_004, AuthmkOAuthProvider.Repo.Migrations.CreateRealmLocalizationSettings},
+    {20_261_208_000_005, AuthmkOAuthProvider.Repo.Migrations.CreateRealmBranding},
+    {20_261_208_000_006, AuthmkOAuthProvider.Repo.Migrations.AddAuthmkTwoFactor}
   ]
 
   @doc "The migrations, in order, as `{version, module}`."

@@ -43,6 +43,12 @@ defmodule AuthmkOAuthProvider.Auth do
       Authmk.Plugins.Admin,
       # Only where a realm's password policy asks (Realms.Passwords).
       {Authmk.Plugins.HaveIBeenPwned, endpoints: []},
+      # The realm's sign-in checks, before any second factor is asked for.
+      {AuthmkOAuthProvider.Realms.SignInGate, checks: &__MODULE__.sign_in_checks/3},
+      # Authenticator apps, backup codes, and trusted browsers. Users are
+      # server-wide, so their second factor is too.
+      # The second-step page says "30 days".
+      {Authmk.Plugins.TwoFactor, trust_device_days: 30},
       # Realms. They are created by the server, never by users.
       {Authmk.Plugins.Organization,
        allow_user_to_create_organization: false, membership_limit: 1_000_000_000},
@@ -136,12 +142,11 @@ defmodule AuthmkOAuthProvider.Auth do
   @impl Authmk
   defdelegate after_endpoint(endpoint, ctx, result), to: Policy
 
-  # Not an `Authmk` callback: authmk runs it on the auth module like a
-  # plugin's.
-  defdelegate sign_in_challenge(user, remember_me, ctx), to: Policy
-
   @impl Authmk
   defdelegate database_hook(event, model, data, ctx), to: Policy
+
+  @doc false
+  defdelegate sign_in_checks(user, remember_me, ctx), to: Policy, as: :sign_in_challenge
 
   # Not an `Authmk` callback: a plugin's, which authmk also asks the auth
   # module. A realm's pages and emails carry its name.

@@ -115,6 +115,23 @@
   }
 }
 
+/* A realm's colours on its sign-in pages (Realms.Branding): set as custom
+   properties on the page's wrapper, already checked for contrast. */
+[data-brand] {
+  --color-primary: var(--brand-primary);
+  --color-primary-content: var(--brand-primary-content);
+}
+[data-theme="mudrock-dark"] [data-brand] {
+  --color-primary: var(--brand-primary-dark);
+  --color-primary-content: var(--brand-primary-dark-content);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) [data-brand] {
+    --color-primary: var(--brand-primary-dark);
+    --color-primary-content: var(--brand-primary-dark-content);
+  }
+}
+
 /* The consoles' compact density: smaller controls (DESIGN_GUIDE §11). */
 [data-density="compact"] {
   --size-field: 0.21rem;

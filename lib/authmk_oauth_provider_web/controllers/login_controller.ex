@@ -24,6 +24,11 @@ defmodule AuthmkOAuthProviderWeb.LoginController do
   plug :realm_assigns
   plug AuthmkOAuthProviderWeb.Plugs.Locale
 
+  @two_factor_paths %{
+    "totp" => "/two-factor/verify-totp",
+    "backup_code" => "/two-factor/verify-backup-code"
+  }
+
   @doc "GET /realms/:realm/login: sign in, then carry on with the request (if any)."
   def new(conn, params) do
     realm = conn.assigns.realm
@@ -42,7 +47,38 @@ defmodule AuthmkOAuthProviderWeb.LoginController do
       remember_me: realm.remember_me,
       signed_in_user: if(is_nil(oauth_query), do: signed_in_user(conn, realm)),
       redirect_to: continue_path(realm, oauth_query),
+      two_factor_to: page_path(realm, "/login/two-factor", oauth_query: oauth_query),
       error_to: page_path(realm, "/login", oauth_query: oauth_query, method: method)
+    )
+  end
+
+  @doc """
+  GET /realms/:realm/login/two-factor: the second step of signing in, for
+  users with 2FA on, after their password. An authenticator app's code, or
+  one of their backup codes (`method=backup_code`).
+  """
+  def two_factor(conn, params) do
+    realm = conn.assigns.realm
+    oauth_query = string(params["oauth_query"])
+    method = if params["method"] == "backup_code", do: "backup_code", else: "totp"
+    error = params["error"]
+
+    render(conn, :two_factor,
+      page_title: gettext("Two-factor authentication"),
+      oauth_query: oauth_query,
+      method: method,
+      # The step is over: start again from the password.
+      restart?: error in ["two_factor_expired", "too_many_two_factor_attempts"],
+      error: error_message(error),
+      action: @two_factor_paths[method],
+      redirect_to: continue_path(realm, oauth_query),
+      error_to: page_path(realm, "/login/two-factor", oauth_query: oauth_query, method: method),
+      login_path: page_path(realm, "/login", oauth_query: oauth_query),
+      other_method_path:
+        page_path(realm, "/login/two-factor",
+          oauth_query: oauth_query,
+          method: if(method == "totp", do: "backup_code", else: "totp")
+        )
     )
   end
 
@@ -176,6 +212,7 @@ defmodule AuthmkOAuthProviderWeb.LoginController do
     conn
     |> assign(:realm, realm)
     |> assign(:login_settings, Realms.login_settings(realm))
+    |> assign(:branding, Realms.branding(realm))
     |> assign(:realm_name, realm.display_name || realm.name)
     |> assign(:auth_path, "/realms/#{realm.name}/auth")
     # These pages hold signed requests: never cached, never framed.
@@ -225,6 +262,15 @@ defmodule AuthmkOAuthProviderWeb.LoginController do
       gettext(
         "Verify your email address first. We've sent you a link: open it, then sign in again."
       )
+
+  defp error_message("invalid_two_factor_code"),
+    do: gettext("That code isn't right, or it has expired. Try again.")
+
+  defp error_message("two_factor_expired"),
+    do: gettext("That took too long. Sign in again.")
+
+  defp error_message("too_many_two_factor_attempts"),
+    do: gettext("Too many wrong codes. Sign in again.")
 
   defp error_message("invalid_token"),
     do: gettext("That link has expired or was already used. Ask for a new one.")

@@ -13,9 +13,9 @@
 # monitoring only: do not publish it to the internet.
 
 ARG ELIXIR_VERSION=1.20.4
-ARG OTP_VERSION=29.1
-ARG DEBIAN_VERSION=trixie-20260918-slim
-ARG BUN_VERSION=1.4.5
+ARG OTP_VERSION=29.1.2
+ARG DEBIAN_VERSION=trixie-20261027-slim
+ARG BUN_VERSION=1.5.0
 
 FROM docker.io/oven/bun:${BUN_VERSION} AS bun
 

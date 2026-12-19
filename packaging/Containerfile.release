@@ -12,13 +12,15 @@
 # made for x86_64 hosts only) the NIFs (SQLite, Argon2). On an aarch64
 # host the build stage runs emulated, which needs qemu-user (binfmt).
 #
-# Burrito NG's precompiled runtimes exist for exact OTP releases only:
-# OTP_VERSION must be one it has (29.1, not 29.1.2), and match mise.toml.
+# Burrito NG's precompiled runtimes exist for exact OTP releases only, and
+# it has none for 29.1.2 yet (mise.toml's): OTP_VERSION stays at 29.1, the
+# newest it has, until it does. Then set it, and DEBIAN_VERSION, to match
+# the Containerfile.
 
 ARG ELIXIR_VERSION=1.20.4
 ARG OTP_VERSION=29.1
 ARG DEBIAN_VERSION=trixie-20260918-slim
-ARG BUN_VERSION=1.4.5
+ARG BUN_VERSION=1.5.0
 
 FROM docker.io/oven/bun:${BUN_VERSION} AS bun
 

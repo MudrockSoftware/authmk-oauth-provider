@@ -5,7 +5,7 @@ defmodule AuthmkOAuthProviderWeb.EmailTemplatesTest do
   alias AuthmkOAuthProviderWeb.EmailTemplates
 
   @url "https://id.test/auth/verify-email?token=abc&callback_url=%2F"
-  @kinds [:verification, :reset_password, :change_email, :delete_account]
+  @kinds [:verification, :reset_password, :change_email, :delete_account, :magic_link]
 
   test "every email in every language has a subject, both parts, and the link" do
     for kind <- @kinds, locale <- AuthmkOAuthProvider.Locales.available() do
@@ -15,6 +15,18 @@ defmodule AuthmkOAuthProviderWeb.EmailTemplatesTest do
       assert email.text =~ @url
       assert email.html =~ "https://id.test/auth/verify-email?token=abc&amp;callback_url=%2F"
       assert email.html =~ "<!DOCTYPE html>"
+    end
+  end
+
+  test "a sign-in code email shows the code, and no link" do
+    for locale <- AuthmkOAuthProvider.Locales.available() do
+      email = EmailTemplates.render_code(:email_code, "123456", "Acme", nil, locale)
+
+      assert email.subject =~ "Acme"
+      assert email.text =~ "123456"
+      assert email.html =~ "123456"
+      refute email.html =~ "<a "
+      refute email.text =~ "http"
     end
   end
 

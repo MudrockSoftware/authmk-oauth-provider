@@ -7,7 +7,9 @@ defmodule AuthmkOAuthProviderWeb.TwoFactorTest do
   import AuthmkOAuthProviderWeb.OIDCHelpers
 
   alias AuthmkOAuthProvider.Clients
-  alias AuthmkOAuthProvider.Realms.Members
+  alias AuthmkOAuthProvider.Realms
+  alias AuthmkOAuthProvider.Realms.{Members, RealmSession}
+  alias AuthmkOAuthProvider.Repo
 
   @redirect "https://app.test/callback"
 
@@ -86,10 +88,11 @@ defmodule AuthmkOAuthProviderWeb.TwoFactorTest do
   defp path_of(url), do: url |> URI.parse() |> then(&(&1.path <> "?" <> (&1.query || "")))
 
   # The authorization request, then the password: lands on the second step.
-  defp password_step(conn, client, email) do
+  defp password_step(conn, client, email, extra \\ %{}) do
     login = authorize(conn, "acme", client.client_id, @redirect)
     page = get(recycle(conn), path_of(login))
-    submit(page, form(document(page), "sign-in-form"), %{email: email, password: password()})
+    fields = Map.merge(%{"email" => email, "password" => password()}, extra)
+    submit(page, form(document(page), "sign-in-form"), fields)
   end
 
   test "authenticator apps show the realm", %{uri: uri} do
@@ -231,5 +234,39 @@ defmodule AuthmkOAuthProviderWeb.TwoFactorTest do
     assert location(failed) =~ "/realms/globex/login?"
     assert location(failed) =~ "error=invalid_credentials"
     refute location(failed) =~ "two-factor"
+  end
+
+  test "remember me and the browser's other realms carry over the second step", %{
+    realm: realm,
+    ada: ada,
+    client: client,
+    secret: secret,
+    backup_codes: [backup | _]
+  } do
+    {:ok, _realm} = Realms.update(realm, %{remember_me: true})
+    globex = realm_fixture(name: "globex")
+    {:ok, _member} = Members.add(globex, ada.id)
+
+    # Already signed in to another realm in this browser.
+    browser =
+      build_conn()
+      |> sign_in("globex", ada.email)
+      |> put_req_header("origin", base_url())
+      |> post("/realms/globex/auth/two-factor/verify-backup-code", %{code: backup})
+
+    assert json_response(browser, 200)
+    %RealmSession{session_id: first} = Repo.get_by!(RealmSession, realm_id: globex.id)
+
+    after_password =
+      password_step(recycle(browser), client, ada.email, %{"remember_me" => "true"})
+
+    page = get(recycle(after_password), location(after_password))
+    verified = submit(page, form(document(page), "two-factor-form"), %{"code" => code(secret, 0)})
+    assert location(verified) =~ "/realms/acme/login/continue?"
+
+    sessions = Map.new(Repo.all(RealmSession), &{&1.realm_id, &1})
+    assert %{remember_me: true, session_id: session} = sessions[realm.id]
+    assert %{session_id: ^session} = sessions[globex.id]
+    refute session == first
   end
 end

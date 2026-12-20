@@ -1,0 +1,74 @@
+<Layouts.auth
+  flash={@flash}
+  realm_name={@realm_name}
+  locale_links={@locale_links}
+  branding={@branding}
+>
+  <div class="space-y-2">
+    <h1 class="text-2xl font-semibold">{gettext("Set up two-factor authentication")}</h1>
+  </div>
+
+  <.alert :if={@error} kind={:error} id="two-factor-error">{@error}</.alert>
+
+  <section class="space-y-3" aria-labelledby="two-factor-scan">
+    <h2 id="two-factor-scan" class="font-medium">{gettext("1. Add the key to your app")}</h2>
+    <p class="text-sm text-base-content/70">
+      {gettext("Scan the QR code with your authenticator app, or type in the key.")}
+    </p>
+    <div
+      id="two-factor-qr-code"
+      role="img"
+      aria-label={gettext("QR code for your authenticator app")}
+      class="mx-auto w-48 rounded-box border border-base-300 p-2"
+    >
+      {raw(@qr_code)}
+    </div>
+    <p :if={@secret} class="text-center">
+      <span class="sr-only">{gettext("Key:")}</span>
+      <code id="two-factor-secret" class="font-mono text-sm break-all">{@secret}</code>
+    </p>
+    <p class="text-center text-sm">
+      <a id="two-factor-uri" class="link" href={@totp_uri}>
+        {gettext("Open in an authenticator app on this device")}
+      </a>
+    </p>
+  </section>
+
+  <section class="space-y-3" aria-labelledby="two-factor-save-codes">
+    <h2 id="two-factor-save-codes" class="font-medium">{gettext("2. Save your backup codes")}</h2>
+    <p class="text-sm text-base-content/70">
+      {gettext(
+        "If you lose your phone, sign in with one of these instead. Each works once. Keep them somewhere safe: you won't see them again."
+      )}
+    </p>
+    <.backup_code_list id="backup-codes" codes={@backup_codes} />
+  </section>
+
+  <form
+    id="confirm-two-factor-form"
+    method="post"
+    action={@page_path <> "/confirm"}
+    class="space-y-4"
+  >
+    <input type="hidden" name="_csrf_token" value={get_csrf_token()} />
+    <input type="hidden" name="totp_uri" value={@totp_uri} />
+    <input :for={code <- @backup_codes} type="hidden" name="backup_codes[]" value={code} />
+    <h2 class="font-medium">{gettext("3. Enter a code from the app")}</h2>
+    <.input
+      id="two-factor-code"
+      name="code"
+      value=""
+      label={gettext("Code")}
+      inputmode="numeric"
+      pattern="[0-9]{6}"
+      maxlength="6"
+      autocomplete="one-time-code"
+      required
+    />
+    <.button variant="primary" type="submit" wide>{gettext("Turn on")}</.button>
+  </form>
+
+  <p class="text-center text-sm">
+    <.link id="two-factor-cancel" class="link" href={@page_path}>{gettext("Cancel")}</.link>
+  </p>
+</Layouts.auth>

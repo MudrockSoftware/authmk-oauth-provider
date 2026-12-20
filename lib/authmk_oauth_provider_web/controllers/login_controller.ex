@@ -2,8 +2,9 @@ defmodule AuthmkOAuthProviderWeb.LoginController do
   @moduledoc """
   A realm's sign-in pages, which the OAuth provider sends people to
   (`AuthmkOAuthProvider.Realms.Resolver`): sign-in, continue, consent, and
-  sign-out confirmation; and registration, forgot password, and reset
-  password, where the realm allows them (`Realms.LoginSettings`).
+  sign-out confirmation; and registration, forgot password, reset
+  password, and signing in with a link or a code by email, where the realm
+  allows them (`Realms.LoginSettings`).
 
   They are plain HTML forms posting straight to authmk's endpoints within
   the realm (`/realms/{realm}/auth/...`) with `authmk_redirect`, so they
@@ -16,12 +17,12 @@ defmodule AuthmkOAuthProviderWeb.LoginController do
   use AuthmkOAuthProviderWeb, :controller
 
   alias Authmk.Plugins.OAuthProvider
-  alias AuthmkOAuthProvider.{Auth, Realms}
-  alias AuthmkOAuthProvider.Realms.{Profile, Realm, Resolver, Sessions}
+  alias AuthmkOAuthProvider.Auth
+  alias AuthmkOAuthProvider.Realms.{Profile, Realm, Sessions}
 
   plug Authmk.Plug.FetchSession, auth: AuthmkOAuthProvider.Auth
   plug :put_layout, false
-  plug :realm_assigns
+  plug AuthmkOAuthProviderWeb.Plugs.RealmPage
   plug AuthmkOAuthProviderWeb.Plugs.Locale
 
   @two_factor_paths %{
@@ -79,6 +80,124 @@ defmodule AuthmkOAuthProviderWeb.LoginController do
           oauth_query: oauth_query,
           method: if(method == "totp", do: "backup_code", else: "totp")
         )
+    )
+  end
+
+  @doc """
+  GET /realms/:realm/login/email-link: ask for a sign-in link by email,
+  where the realm allows it. The form posts to authmk; the link signs in
+  and carries on with the request (if any).
+  """
+  def email_link(conn, params) do
+    realm = conn.assigns.realm
+    oauth_query = string(params["oauth_query"])
+
+    cond do
+      not conn.assigns.login_settings.magic_link ->
+        redirect(conn, to: page_path(realm, "/login"))
+
+      # A user with 2FA opened the link: the second step is next.
+      params["error"] == "additional_verification_required" ->
+        redirect(conn, to: page_path(realm, "/login/two-factor", oauth_query: oauth_query))
+
+      true ->
+        here = page_path(realm, "/login/email-link", oauth_query: oauth_query)
+
+        render(conn, :email_link,
+          page_title: gettext("Sign in with a link"),
+          oauth_query: oauth_query,
+          sent: params["sent"] == "true",
+          error: error_message(params["error"]),
+          callback_url: continue_path(realm, oauth_query),
+          error_to: here,
+          sent_to: page_path(realm, "/login/email-link", oauth_query: oauth_query, sent: true),
+          login_path: page_path(realm, "/login", oauth_query: oauth_query)
+        )
+    end
+  end
+
+  @doc """
+  GET /realms/:realm/login/email-code: ask for a sign-in code by email,
+  where the realm allows it.
+  """
+  def email_code(conn, params) do
+    if conn.assigns.login_settings.email_code,
+      do: render_email_code(conn, string(params["oauth_query"]), nil, nil),
+      else: redirect(conn, to: page_path(conn.assigns.realm, "/login"))
+  end
+
+  @doc """
+  POST /realms/:realm/login/email-code: sends the code (`email`), or signs
+  in with it (`email` and `otp`). Through this controller (`Authmk.run/4`)
+  rather than posting to authmk, so the address stays in the page and out
+  of URLs.
+  """
+  def email_code_submit(conn, params) do
+    oauth_query = string(params["oauth_query"])
+    email = string(params["email"])
+
+    cond do
+      not conn.assigns.login_settings.email_code ->
+        redirect(conn, to: page_path(conn.assigns.realm, "/login"))
+
+      is_nil(email) ->
+        render_email_code(conn, oauth_query, nil, nil)
+
+      is_nil(string(params["otp"])) ->
+        send_email_code(conn, oauth_query, email)
+
+      true ->
+        sign_in_with_email_code(conn, oauth_query, email, params)
+    end
+  end
+
+  defp send_email_code(conn, oauth_query, email) do
+    params = %{"email" => email, "type" => "sign-in", "locale" => conn.assigns.locale}
+
+    case Authmk.run(Auth, conn, :send_verification_otp, params) do
+      {:ok, _body, conn} -> render_email_code(conn, oauth_query, email, nil)
+      {:error, error, conn} -> render_email_code(conn, oauth_query, nil, error_message(error))
+    end
+  end
+
+  defp sign_in_with_email_code(conn, oauth_query, email, params) do
+    realm = conn.assigns.realm
+
+    run_params = %{
+      "email" => email,
+      "otp" => params["otp"],
+      "remember_me" => realm.remember_me and params["remember_me"] == "true"
+    }
+
+    case Authmk.run(Auth, conn, :sign_in_email_otp, run_params) do
+      {:ok, %{two_factor_redirect: true}, conn} ->
+        redirect(conn, to: page_path(realm, "/login/two-factor", oauth_query: oauth_query))
+
+      {:ok, _body, conn} ->
+        redirect(conn, to: continue_path(realm, oauth_query))
+
+      # Ask for a new code.
+      {:error, %Authmk.Error{code: code} = error, conn}
+      when code == :too_many_attempts ->
+        render_email_code(conn, oauth_query, nil, error_message(error))
+
+      {:error, error, conn} ->
+        render_email_code(conn, oauth_query, email, error_message(error))
+    end
+  end
+
+  # `email` set: the code was sent there, ask for it.
+  defp render_email_code(conn, oauth_query, email, error) do
+    realm = conn.assigns.realm
+
+    render(conn, :email_code,
+      page_title: gettext("Sign in with a code"),
+      oauth_query: oauth_query,
+      email: email,
+      error: error,
+      remember_me: realm.remember_me,
+      here: page_path(realm, "/login/email-code", oauth_query: oauth_query),
+      login_path: page_path(realm, "/login", oauth_query: oauth_query)
     )
   end
 
@@ -206,20 +325,6 @@ defmodule AuthmkOAuthProviderWeb.LoginController do
     end
   end
 
-  defp realm_assigns(conn, _opts) do
-    %Realm{} = realm = Resolver.realm(conn)
-
-    conn
-    |> assign(:realm, realm)
-    |> assign(:login_settings, Realms.login_settings(realm))
-    |> assign(:branding, Realms.branding(realm))
-    |> assign(:realm_name, realm.display_name || realm.name)
-    |> assign(:auth_path, "/realms/#{realm.name}/auth")
-    # These pages hold signed requests: never cached, never framed.
-    |> put_resp_header("cache-control", "no-store")
-    |> put_resp_header("content-security-policy", "frame-ancestors 'none'")
-  end
-
   # Signed in, with a live sign-in through this realm.
   defp signed_in_user(conn, realm) do
     with %{} = session <- conn.assigns.current_session,
@@ -256,6 +361,15 @@ defmodule AuthmkOAuthProviderWeb.LoginController do
   defp notice(_params), do: nil
 
   defp error_message(nil), do: nil
+  defp error_message(%Authmk.Error{code: code}), do: error_message(Atom.to_string(code))
+
+  defp error_message("invalid_otp"),
+    do: gettext("That code isn't right, or it has expired. Try again.")
+
+  defp error_message("too_many_attempts"),
+    do: gettext("Too many wrong codes. Ask for a new one.")
+
+  defp error_message("invalid_email"), do: gettext("Enter a valid email address.")
 
   defp error_message("email_not_verified"),
     do:

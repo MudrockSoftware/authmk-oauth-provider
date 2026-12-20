@@ -1,0 +1,58 @@
+<Layouts.auth
+  flash={@flash}
+  realm_name={@realm_name}
+  locale_links={@locale_links}
+  branding={@branding}
+>
+  <div class="space-y-2">
+    <h1 class="text-2xl font-semibold">{gettext("Sign in with a link")}</h1>
+    <p :if={!@sent} class="text-sm text-base-content/70">
+      {gettext("Enter your email address and we'll send you a link that signs you in.")}
+    </p>
+  </div>
+
+  <%= if @sent do %>
+    <.alert kind={:success} id="email-link-sent">
+      {gettext(
+        "If that address belongs to an account here, we've sent it a link. It works once, for 10 minutes."
+      )}
+    </.alert>
+    <p class="text-sm text-base-content/70">
+      {gettext("No email? Check your spam folder, or ask for another link.")}
+    </p>
+    <.button id="email-link-again" variant="outline" href={@error_to} wide>
+      {gettext("Send another link")}
+    </.button>
+  <% else %>
+    <.alert :if={@error} kind={:error} id="email-link-error">{@error}</.alert>
+
+    <form
+      id="email-link-form"
+      method="post"
+      action={@auth_path <> "/sign-in/magic-link"}
+      class="space-y-4"
+    >
+      <input type="hidden" name="callback_url" value={@callback_url} />
+      <input type="hidden" name="error_callback_url" value={@error_to} />
+      <input type="hidden" name="authmk_redirect" value={@sent_to} />
+      <input type="hidden" name="authmk_error_redirect" value={@error_to} />
+      <input type="hidden" name="locale" value={@locale} />
+      <.input
+        id="email-link-email"
+        name="email"
+        type="email"
+        value=""
+        label={gettext("Email")}
+        autocomplete="email"
+        required
+      />
+      <.button variant="primary" type="submit" wide>{gettext("Send link")}</.button>
+    </form>
+  <% end %>
+
+  <p class="text-center text-sm">
+    <.link id="back-to-sign-in" class="link" href={@login_path}>
+      {gettext("Back to sign in")}
+    </.link>
+  </p>
+</Layouts.auth>

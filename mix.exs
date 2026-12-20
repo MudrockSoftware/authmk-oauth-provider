@@ -94,7 +94,7 @@ defmodule AuthmkOAuthProvider.MixProject do
       # PostgreSQL and MySQL, picked at runtime with [database] adapter.
       {:postgrex, "~> 0.22", optional: true},
       {:myxql, "~> 0.9", optional: true},
-      {:authmk, "~> 1.2.2"},
+      {:authmk, "~> 1.2.3"},
       {:toml, "~> 0.7"},
       {:phoenix_html, "~> 4.1"},
       {:phoenix_live_reload, "~> 1.2", only: :dev},
@@ -105,6 +105,8 @@ defmodule AuthmkOAuthProvider.MixProject do
       # Swoosh's SMTP adapter ([email] delivery = "smtp").
       {:gen_smtp, "~> 1.3"},
       {:req, "~> 0.5"},
+      # The QR code for authenticator apps, as SVG (pages work without JavaScript).
+      {:eqrcode, "~> 0.3.0"},
       {:telemetry_metrics, "~> 1.0"},
       {:telemetry_poller, "~> 1.0"},
       # /metrics on the management listener.

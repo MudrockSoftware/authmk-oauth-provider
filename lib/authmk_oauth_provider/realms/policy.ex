@@ -28,6 +28,12 @@ defmodule AuthmkOAuthProvider.Realms.Policy do
     * A client gets tokens only through the grants its settings allow
       (`AuthmkOAuthProvider.Clients.Settings`): bearer-only clients never
       do.
+    * Signing in with a link or a code by email only where the realm
+      allows it (`Realms.LoginSettings`), and only for its enabled members:
+      anyone else gets the same answer, and no email. Codes by email only
+      sign in.
+    * Turning 2FA on or off and new backup codes need a live sign-in
+      through the realm (its account page, `AccountController`).
     * Dynamic client registration follows the realm's
       `client_registration` (`Realms.OAuthSettings`): off, for its
       signed-in members, or open to anyone (public clients only).
@@ -60,6 +66,24 @@ defmodule AuthmkOAuthProvider.Realms.Policy do
 
   @reset_request [:request_password_reset]
   @reset [:request_password_reset, :reset_password]
+
+  # Signing in with a link or a code by email: asking for one, and using it.
+  @email_sign_in %{
+    sign_in_magic_link: :magic_link,
+    magic_link_verify: :magic_link,
+    send_verification_otp: :email_code,
+    sign_in_email_otp: :email_code
+  }
+
+  # Changes to the signed-in user's second factor: only with a live sign-in
+  # through the realm they go through, as its account page needs.
+  @two_factor_settings [
+    :enable_two_factor,
+    :disable_two_factor,
+    :get_totp_uri,
+    :generate_backup_codes,
+    :view_backup_codes
+  ]
 
   # The OAuth endpoints that act for the signed-in user.
   @oauth_sign_in [:oauth2_authorize]
@@ -120,6 +144,19 @@ defmodule AuthmkOAuthProvider.Realms.Policy do
     if live_realm_session?(ctx), do: {:cont, ctx}, else: {:cont, %{ctx | session: nil, user: nil}}
   end
 
+  def before_endpoint(endpoint, %Context{} = ctx) when is_map_key(@email_sign_in, endpoint) do
+    with %Realm{} = realm <- Resolver.context_realm(ctx),
+         true <- Map.fetch!(Realms.login_settings(realm), @email_sign_in[endpoint]) do
+      email_sign_in(endpoint, realm, ctx)
+    else
+      _off -> {:halt, Error.new(:feature_disabled)}
+    end
+  end
+
+  def before_endpoint(endpoint, %Context{} = ctx) when endpoint in @two_factor_settings do
+    if live_realm_session?(ctx), do: {:cont, ctx}, else: {:halt, Error.new(:unauthorized)}
+  end
+
   def before_endpoint(endpoint, %Context{} = ctx) when endpoint in @oauth_continue do
     if live_realm_session?(ctx), do: {:cont, ctx}, else: {:halt, Error.new(:unauthorized)}
   end
@@ -146,20 +183,45 @@ defmodule AuthmkOAuthProvider.Realms.Policy do
     end
   end
 
-  # Authenticator apps show the realm the user turned 2FA on in.
-  def before_endpoint(:enable_two_factor, %Context{params: %{issuer: nil} = params} = ctx) do
-    case Resolver.context_realm(ctx) do
-      %Realm{} = realm ->
-        {:cont, %{ctx | params: %{params | issuer: realm.display_name || realm.name}}}
-
-      nil ->
-        {:cont, ctx}
-    end
-  end
-
   def before_endpoint(_endpoint, ctx), do: {:cont, ctx}
 
   # A realm sends reset links to its enabled members only.
+  # A link or a code goes only to the realm's enabled members; anyone else
+  # gets the same answer, and no email. Codes by email only sign in here.
+  defp email_sign_in(:sign_in_magic_link, realm, ctx) do
+    if email_member?(realm, ctx),
+      do: {:cont, ctx},
+      else: answer_without_sending(ctx, %{status: true}, [:callback_url, :error_callback_url])
+  end
+
+  defp email_sign_in(:send_verification_otp, realm, %Context{params: %{type: "sign-in"}} = ctx) do
+    if email_member?(realm, ctx),
+      do: {:cont, ctx},
+      else: answer_without_sending(ctx, %{success: true}, [])
+  end
+
+  defp email_sign_in(:send_verification_otp, _realm, _ctx),
+    do: {:halt, Error.new(:feature_disabled)}
+
+  defp email_sign_in(_endpoint, _realm, ctx), do: {:cont, ctx}
+
+  defp email_member?(realm, ctx) do
+    user = sign_in_user(ctx, :sign_in_email)
+    user != nil and Members.enabled_member?(realm.id, user.id)
+  end
+
+  # As the plugin answers, after the redirect checks it would have made.
+  defp answer_without_sending(ctx, body, redirect_params) do
+    redirect_params
+    |> Enum.map(&Map.get(ctx.params, &1))
+    |> Enum.find_value({:respond, {:ok, body, ctx}}, fn url ->
+      case Authmk.Origin.check_redirect(ctx, url) do
+        :ok -> nil
+        {:error, error} -> {:halt, error}
+      end
+    end)
+  end
+
   defp reset(endpoint, realm, ctx) when endpoint in @reset_request do
     user = sign_in_user(ctx, :sign_in_email)
 
@@ -346,6 +408,17 @@ defmodule AuthmkOAuthProvider.Realms.Policy do
     :ok
   end
 
+  # Authenticator apps show the realm the user turned 2FA on in
+  # (`TwoFactor`'s `issuer`).
+  @doc false
+  @spec two_factor_issuer(Context.t()) :: String.t()
+  def two_factor_issuer(%Context{} = ctx) do
+    case Resolver.context_realm(ctx) do
+      %Realm{} = realm -> realm.display_name || realm.name
+      nil -> ctx.config.app_name
+    end
+  end
+
   # Runs once the password (or other credential) is right, before the
   # session is made, and before any second factor (Realms.SignInGate).
   @doc false
@@ -369,16 +442,27 @@ defmodule AuthmkOAuthProvider.Realms.Policy do
     end
   end
 
+  # Kept as sign-in data, not in the context: when a second factor
+  # finishes the sign-in, the session is made on a later request.
   defp continue_sign_in(remember_me, ctx) do
     # The browser's session so far (sign-in endpoints don't load it): its
     # realm sessions move to the new one.
-    previous = Authmk.Sessions.load(ctx).session
+    previous =
+      case Authmk.Sessions.load(ctx).session do
+        nil -> nil
+        session -> %{"id" => session.id, "user_id" => session.user_id}
+      end
 
     {:cont,
      ctx
-     |> Context.put_private(:realm_remember_me, remember_me)
-     |> Context.put_private(:previous_session, previous)}
+     |> Context.put_sign_in_data("realm_remember_me", remember_me == true)
+     |> Context.put_sign_in_data("previous_session", previous)}
   end
+
+  defp previous_session(%{"previous_session" => %{"id" => id, "user_id" => user_id}}),
+    do: %{id: id, user_id: user_id}
+
+  defp previous_session(_data), do: nil
 
   @doc false
   def database_hook(:before_create, :session, data, %Context{conn: conn} = ctx)
@@ -428,8 +512,9 @@ defmodule AuthmkOAuthProvider.Realms.Policy do
         :ok
 
       realm ->
-        remember_me = ctx.private[:realm_remember_me] == true
-        Sessions.record(realm.id, session, remember_me, ctx.private[:previous_session])
+        data = Context.sign_in_data(ctx)
+        remember_me = data["realm_remember_me"] == true
+        Sessions.record(realm.id, session, remember_me, previous_session(data))
     end
   end
 

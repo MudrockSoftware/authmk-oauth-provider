@@ -14,6 +14,15 @@
         )}
       </p>
     </div>
+    <.button
+      id="account-two-factor"
+      variant="outline"
+      href={"/realms/#{@realm.name}/account/two-factor"}
+      wide
+    >
+      <.icon name="lucide-shield-check" class="size-4" />
+      {gettext("Two-factor authentication")}
+    </.button>
     <form id="sign-out-form" method="post" action={@auth_path <> "/sign-out"}>
       <input type="hidden" name="authmk_redirect" value={"/realms/#{@realm.name}/login"} />
       <.button variant="outline" type="submit" wide>{gettext("Sign out")}</.button>
@@ -129,5 +138,33 @@
         </.link>
       <% end %>
     </p>
+
+    <div
+      :if={@settings.magic_link || @settings.email_code}
+      id="sign-in-by-email"
+      class="space-y-2 border-t border-base-300 pt-4"
+    >
+      <p class="text-center text-sm text-base-content/70">{gettext("No password?")}</p>
+      <.button
+        :if={@settings.magic_link}
+        id="sign-in-with-link"
+        variant="outline"
+        href={"/realms/#{@realm.name}/login/email-link" <> query(oauth_query: @oauth_query)}
+        wide
+      >
+        <.icon name="lucide-mail" class="size-4" />
+        {gettext("Email me a sign-in link")}
+      </.button>
+      <.button
+        :if={@settings.email_code}
+        id="sign-in-with-code"
+        variant="outline"
+        href={"/realms/#{@realm.name}/login/email-code" <> query(oauth_query: @oauth_query)}
+        wide
+      >
+        <.icon name="lucide-hash" class="size-4" />
+        {gettext("Email me a code")}
+      </.button>
+    </div>
   <% end %>
 </Layouts.auth>

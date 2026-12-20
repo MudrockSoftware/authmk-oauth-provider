@@ -1,0 +1,69 @@
+<Layouts.auth
+  flash={@flash}
+  realm_name={@realm_name}
+  locale_links={@locale_links}
+  branding={@branding}
+>
+  <div class="space-y-2">
+    <h1 class="text-2xl font-semibold">{gettext("Two-factor authentication")}</h1>
+    <p class="text-sm text-base-content/70">
+      <%= if @enabled? do %>
+        {gettext(
+          "It's on: signing in asks for a code from your authenticator app, or one of your backup codes, after your password."
+        )}
+      <% else %>
+        {gettext(
+          "Add a second step to signing in: a code from an authenticator app on your phone, after your password."
+        )}
+      <% end %>
+    </p>
+  </div>
+
+  <.alert :if={@notice} kind={:info} id="two-factor-notice">{@notice}</.alert>
+  <.alert :if={@error} kind={:error} id="two-factor-error">{@error}</.alert>
+
+  <%= if @enabled? do %>
+    <form
+      id="backup-codes-form"
+      method="post"
+      action={@page_path <> "/backup-codes"}
+      class="space-y-4"
+    >
+      <input type="hidden" name="_csrf_token" value={get_csrf_token()} />
+      <h2 class="font-medium">{gettext("New backup codes")}</h2>
+      <p class="text-sm text-base-content/70">
+        {gettext("Your old backup codes stop working.")}
+      </p>
+      <.password_field id="backup-codes-password" />
+      <.button variant="outline" type="submit" wide>{gettext("Get new backup codes")}</.button>
+    </form>
+
+    <form
+      id="disable-two-factor-form"
+      method="post"
+      action={@auth_path <> "/two-factor/disable"}
+      class="space-y-4 border-t border-base-300 pt-6"
+    >
+      <input type="hidden" name="authmk_redirect" value={@page_path <> "?disabled=true"} />
+      <input type="hidden" name="authmk_error_redirect" value={@page_path} />
+      <h2 class="font-medium">{gettext("Turn off two-factor authentication")}</h2>
+      <p class="text-sm text-base-content/70">
+        {gettext("Signing in will ask for your password only.")}
+      </p>
+      <.password_field id="disable-two-factor-password" />
+      <.button variant="outline" type="submit" wide>{gettext("Turn off")}</.button>
+    </form>
+  <% else %>
+    <form id="enable-two-factor-form" method="post" action={@page_path} class="space-y-4">
+      <input type="hidden" name="_csrf_token" value={get_csrf_token()} />
+      <.password_field id="enable-two-factor-password" />
+      <.button variant="primary" type="submit" wide>{gettext("Set up")}</.button>
+    </form>
+  <% end %>
+
+  <p class="text-center text-sm">
+    <.link id="two-factor-back" class="link" href={"/realms/#{@realm.name}/login"}>
+      {gettext("Back")}
+    </.link>
+  </p>
+</Layouts.auth>

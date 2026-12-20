@@ -9,6 +9,14 @@ defmodule AuthmkOAuthProvider.Realms.LoginSettings do
     * `verify_email`: members must verify their email address before they
       can sign in through the realm; a link is sent when they register and
       when they try to sign in unverified. Off by default.
+    * `magic_link`: members may sign in with a link sent to their email
+      address. Off by default.
+    * `email_code`: members may sign in with a code sent to their email
+      address. Off by default.
+
+  A link or a code proves the member has the mailbox, so either marks the
+  address verified. Neither signs anyone up: new accounts come through
+  registration only. Two-factor authentication still applies.
   """
 
   use Ecto.Schema
@@ -24,11 +32,19 @@ defmodule AuthmkOAuthProvider.Realms.LoginSettings do
     field :registration_allowed, :boolean, default: false
     field :reset_password_allowed, :boolean, default: true
     field :verify_email, :boolean, default: false
+    field :magic_link, :boolean, default: false
+    field :email_code, :boolean, default: false
 
     timestamps()
   end
 
-  @fields [:registration_allowed, :reset_password_allowed, :verify_email]
+  @fields [
+    :registration_allowed,
+    :reset_password_allowed,
+    :verify_email,
+    :magic_link,
+    :email_code
+  ]
 
   @doc "Changes to a realm's login settings."
   @spec changeset(t(), map()) :: Ecto.Changeset.t()

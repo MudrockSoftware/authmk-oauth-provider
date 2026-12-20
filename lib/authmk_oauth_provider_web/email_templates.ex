@@ -18,7 +18,8 @@ defmodule AuthmkOAuthProviderWeb.EmailTemplates do
   alias AuthmkOAuthProvider.Realms.Branding
   alias Phoenix.HTML.Safe
 
-  @type kind :: :verification | :reset_password | :change_email | :delete_account
+  @type kind ::
+          :verification | :reset_password | :change_email | :delete_account | :magic_link
 
   @type email :: %{subject: String.t(), text: String.t(), html: String.t()}
 
@@ -43,6 +44,7 @@ defmodule AuthmkOAuthProviderWeb.EmailTemplates do
 
       assigns =
         Map.merge(copy, %{
+          code: nil,
           url: url,
           realm_name: realm_name,
           logo_url: branding && branding.logo_url,
@@ -53,6 +55,53 @@ defmodule AuthmkOAuthProviderWeb.EmailTemplates do
 
       %{subject: copy.subject, text: text(assigns), html: html(assigns)}
     end)
+  end
+
+  @doc """
+  An email of `kind` (`:email_code`) with a one-time `code`, for the realm
+  called `realm_name`, in `locale`. `branding` is the realm's, or `nil`.
+  """
+  @spec render_code(:email_code, String.t(), String.t(), Branding.t() | nil, String.t()) ::
+          email()
+  def render_code(:email_code, code, realm_name, branding, locale) do
+    Gettext.with_locale(AuthmkOAuthProviderWeb.Gettext, locale, fn ->
+      copy = %{
+        subject: gettext("Your sign-in code for %{realm}", realm: realm_name),
+        intro: gettext("Enter this code to sign in to %{realm}.", realm: realm_name),
+        action: gettext("Sign-in code"),
+        outro:
+          gettext(
+            "The code works for 10 minutes. If you didn't ask for it, ignore this email: nobody can sign in without it."
+          )
+      }
+
+      primary = (branding && branding.primary_color) || Branding.themes().light.primary
+
+      assigns =
+        Map.merge(copy, %{
+          code: code,
+          url: nil,
+          realm_name: realm_name,
+          logo_url: branding && branding.logo_url,
+          html_lang: Locales.html_lang(locale),
+          button: nil,
+          link_color: primary
+        })
+
+      %{subject: copy.subject, text: text(assigns), html: html(assigns)}
+    end)
+  end
+
+  defp copy(:magic_link, realm) do
+    %{
+      subject: gettext("Sign in to %{realm}", realm: realm),
+      intro: gettext("Use this link to sign in to %{realm}. It works once.", realm: realm),
+      action: gettext("Sign in"),
+      outro:
+        gettext(
+          "The link works for 10 minutes. If you didn't ask for it, ignore this email: nobody can sign in without it."
+        )
+    }
   end
 
   defp copy(:verification, realm) do
@@ -100,6 +149,18 @@ defmodule AuthmkOAuthProviderWeb.EmailTemplates do
       action: gettext("Delete my account"),
       outro: gettext("If you didn't ask for this, ignore this email: your account stays.")
     }
+  end
+
+  defp text(%{code: code} = assigns) when is_binary(code) do
+    """
+    #{assigns.intro}
+
+    #{assigns.action}: #{code}
+
+    #{assigns.outro}
+
+    #{assigns.realm_name}
+    """
   end
 
   defp text(assigns) do
@@ -165,7 +226,14 @@ defmodule AuthmkOAuthProviderWeb.EmailTemplates do
                       {@subject}
                     </h1>
                     <p style="margin:0 0 24px;">{@intro}</p>
-                    <p style="margin:0 0 24px;">
+                    <p
+                      :if={@code}
+                      aria-label={@action}
+                      style={"margin:0 0 24px;font-size:28px;font-weight:600;letter-spacing:6px;font-family:ui-monospace,Menlo,Consolas,monospace;color:#{@text};"}
+                    >
+                      {@code}
+                    </p>
+                    <p :if={@url} style="margin:0 0 24px;">
                       <a
                         href={@url}
                         style={"display:inline-block;padding:12px 20px;border-radius:8px;font-weight:600;text-decoration:none;#{@button}"}
@@ -173,7 +241,7 @@ defmodule AuthmkOAuthProviderWeb.EmailTemplates do
                         {@action}
                       </a>
                     </p>
-                    <p style={"margin:0 0 16px;font-size:14px;color:#{@muted};"}>
+                    <p :if={@url} style={"margin:0 0 16px;font-size:14px;color:#{@muted};"}>
                       {gettext("If the button doesn't work, open this link:")}<br />
                       <a href={@url} style={"color:#{@link_color};word-break:break-all;"}>{@url}</a>
                     </p>

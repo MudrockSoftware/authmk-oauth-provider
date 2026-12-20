@@ -66,6 +66,21 @@ defmodule AuthmkOAuthProvider.Realms.Resolver do
   @spec realm_url(Realm.t()) :: String.t()
   def realm_url(%Realm{name: name} = realm), do: base_url(realm) <> "/realms/" <> name
 
+  @doc """
+  A link authmk made for an email (`url`, under `/auth`), moved to the
+  realm's authmk (`/realms/{realm}/auth`), so it runs with the realm as its
+  tenant. The query (the token, callbacks) stays.
+  """
+  @spec realm_auth_link(Realm.t(), String.t(), String.t()) :: String.t()
+  def realm_auth_link(%Realm{} = realm, path, url) do
+    link = realm_url(realm) <> "/auth" <> path
+
+    case URI.parse(url).query do
+      nil -> link
+      query -> link <> "?" <> query
+    end
+  end
+
   @doc "The OAuth provider's `issuer`: the realm's URL."
   @spec issuer(Authmk.Context.t()) :: String.t()
   def issuer(ctx) do

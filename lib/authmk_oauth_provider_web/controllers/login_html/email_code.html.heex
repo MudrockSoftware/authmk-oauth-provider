@@ -1,0 +1,72 @@
+<Layouts.auth
+  flash={@flash}
+  realm_name={@realm_name}
+  locale_links={@locale_links}
+  branding={@branding}
+>
+  <div class="space-y-2">
+    <h1 class="text-2xl font-semibold">{gettext("Sign in with a code")}</h1>
+    <p class="text-sm text-base-content/70">
+      <%= if @email do %>
+        {gettext(
+          "If %{email} belongs to an account here, we've sent it a code. Enter it below: it works for 10 minutes.",
+          email: @email
+        )}
+      <% else %>
+        {gettext("Enter your email address and we'll send you a code to sign in with.")}
+      <% end %>
+    </p>
+  </div>
+
+  <.alert :if={@error} kind={:error} id="email-code-error">{@error}</.alert>
+
+  <form id="email-code-form" method="post" action={@here} class="space-y-4">
+    <input type="hidden" name="_csrf_token" value={get_csrf_token()} />
+    <%= if @email do %>
+      <input type="hidden" name="email" value={@email} />
+      <.input
+        id="email-code-otp"
+        name="otp"
+        value=""
+        label={gettext("Code")}
+        inputmode="numeric"
+        pattern="[0-9]{6}"
+        maxlength="6"
+        autocomplete="one-time-code"
+        autofocus
+        required
+      />
+      <.input
+        :if={@remember_me}
+        id="email-code-remember-me"
+        name="remember_me"
+        type="checkbox"
+        value={false}
+        label={gettext("Remember me")}
+      />
+      <.button variant="primary" type="submit" wide>{gettext("Sign in")}</.button>
+    <% else %>
+      <.input
+        id="email-code-email"
+        name="email"
+        type="email"
+        value=""
+        label={gettext("Email")}
+        autocomplete="email"
+        required
+      />
+      <.button variant="primary" type="submit" wide>{gettext("Send code")}</.button>
+    <% end %>
+  </form>
+
+  <p :if={@email} class="text-center text-sm">
+    <.link id="email-code-again" class="link" href={@here}>
+      {gettext("Use another address, or get a new code")}
+    </.link>
+  </p>
+  <p class="text-center text-sm">
+    <.link id="back-to-sign-in" class="link" href={@login_path}>
+      {gettext("Back to sign in")}
+    </.link>
+  </p>
+</Layouts.auth>

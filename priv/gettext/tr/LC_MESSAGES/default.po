@@ -21,7 +21,7 @@ msgstr "%{app}, %{realm} oturumunuzu kapatmak istiyor."
 msgid "%{label} (optional)"
 msgstr "%{label} (isteğe bağlı)"
 
-#: lib/authmk_oauth_provider_web/controllers/login_controller.ex:301
+#: lib/authmk_oauth_provider_web/controllers/login_controller.ex:415
 #, elixir-autogen, elixir-format
 msgid "Access when you're not using it"
 msgstr "Siz kullanmadığınızda da erişim"
@@ -41,7 +41,7 @@ msgstr "İşlemler"
 msgid "Allow"
 msgstr "İzin ver"
 
-#: lib/authmk_oauth_provider_web/controllers/login_controller.ex:110
+#: lib/authmk_oauth_provider_web/controllers/login_controller.ex:229
 #, elixir-autogen, elixir-format
 msgid "Allow access"
 msgstr "Erişime izin ver"
@@ -67,6 +67,8 @@ msgstr "authmk üzerine kurulu bir OAuth 2.1 ve OpenID Connect sunucusu. Alanlar
 msgid "Attempting to reconnect"
 msgstr "Yeniden bağlanmaya çalışılıyor"
 
+#: lib/authmk_oauth_provider_web/controllers/login_html/email_code.html.heex:69
+#: lib/authmk_oauth_provider_web/controllers/login_html/email_link.html.heex:55
 #: lib/authmk_oauth_provider_web/controllers/login_html/forgot_password.html.heex:56
 #: lib/authmk_oauth_provider_web/controllers/login_html/register.html.heex:15
 #, elixir-autogen, elixir-format
@@ -83,10 +85,10 @@ msgstr "Parolayı değiştir"
 msgid "Check your email"
 msgstr "E-postanızı kontrol edin"
 
-#: lib/authmk_oauth_provider_web/controllers/login_controller.ex:194
-#: lib/authmk_oauth_provider_web/controllers/login_controller.ex:201
+#: lib/authmk_oauth_provider_web/controllers/login_controller.ex:313
+#: lib/authmk_oauth_provider_web/controllers/login_controller.ex:320
 #: lib/authmk_oauth_provider_web/controllers/login_html/reset_password.html.heex:8
-#: lib/authmk_oauth_provider_web/email_templates.ex:76
+#: lib/authmk_oauth_provider_web/email_templates.ex:125
 #, elixir-autogen, elixir-format
 msgid "Choose a new password"
 msgstr "Yeni bir parola seçin"
@@ -101,7 +103,7 @@ msgstr "Kapat"
 msgid "Close navigation"
 msgstr "Gezinmeyi kapat"
 
-#: lib/authmk_oauth_provider_web/controllers/login_controller.ex:94
+#: lib/authmk_oauth_provider_web/controllers/login_controller.ex:213
 #: lib/authmk_oauth_provider_web/controllers/login_html/continue.html.heex:20
 #, elixir-autogen, elixir-format
 msgid "Continue"
@@ -112,8 +114,8 @@ msgstr "Devam et"
 msgid "Create account"
 msgstr "Hesap oluştur"
 
-#: lib/authmk_oauth_provider_web/controllers/login_controller.ex:150
-#: lib/authmk_oauth_provider_web/controllers/login_html/new.html.heex:109
+#: lib/authmk_oauth_provider_web/controllers/login_controller.ex:269
+#: lib/authmk_oauth_provider_web/controllers/login_html/new.html.heex:118
 #: lib/authmk_oauth_provider_web/controllers/login_html/register.html.heex:19
 #, elixir-autogen, elixir-format
 msgid "Create an account"
@@ -129,8 +131,10 @@ msgstr "Koyu tema"
 msgid "Deny"
 msgstr "Reddet"
 
+#: lib/authmk_oauth_provider_web/controllers/login_html/email_code.html.heex:54
+#: lib/authmk_oauth_provider_web/controllers/login_html/email_link.html.heex:45
 #: lib/authmk_oauth_provider_web/controllers/login_html/forgot_password.html.heex:46
-#: lib/authmk_oauth_provider_web/controllers/login_html/new.html.heex:69
+#: lib/authmk_oauth_provider_web/controllers/login_html/new.html.heex:78
 #: lib/authmk_oauth_provider_web/controllers/login_html/register.html.heex:50
 #, elixir-autogen, elixir-format
 msgid "Email"
@@ -141,9 +145,9 @@ msgstr "E-posta"
 msgid "Enter your email address and we'll send you a link to choose a new password."
 msgstr "E-posta adresinizi girin, yeni bir parola seçmeniz için size bir bağlantı gönderelim."
 
-#: lib/authmk_oauth_provider_web/controllers/login_controller.ex:171
+#: lib/authmk_oauth_provider_web/controllers/login_controller.ex:290
 #: lib/authmk_oauth_provider_web/controllers/login_html/forgot_password.html.heex:8
-#: lib/authmk_oauth_provider_web/controllers/login_html/new.html.heex:77
+#: lib/authmk_oauth_provider_web/controllers/login_html/new.html.heex:86
 #, elixir-autogen, elixir-format
 msgid "Forgot your password?"
 msgstr "Parolanızı mı unuttunuz?"
@@ -185,7 +189,7 @@ msgstr "Ana"
 msgid "Name"
 msgstr "Ad"
 
-#: lib/authmk_oauth_provider_web/controllers/login_html/new.html.heex:103
+#: lib/authmk_oauth_provider_web/controllers/login_html/new.html.heex:112
 #, elixir-autogen, elixir-format
 msgid "New here?"
 msgstr "Yeni misiniz?"
@@ -200,13 +204,15 @@ msgstr "Yeni parola"
 msgid "Open navigation"
 msgstr "Gezinmeyi aç"
 
-#: lib/authmk_oauth_provider_web/controllers/login_html/new.html.heex:85
+#: lib/authmk_oauth_provider_web/controllers/account_html.ex:33
+#: lib/authmk_oauth_provider_web/controllers/login_html/new.html.heex:94
 #: lib/authmk_oauth_provider_web/controllers/login_html/register.html.heex:59
 #, elixir-autogen, elixir-format
 msgid "Password"
 msgstr "Parola"
 
-#: lib/authmk_oauth_provider_web/controllers/login_html/new.html.heex:96
+#: lib/authmk_oauth_provider_web/controllers/login_html/email_code.html.heex:45
+#: lib/authmk_oauth_provider_web/controllers/login_html/new.html.heex:105
 #, elixir-autogen, elixir-format
 msgid "Remember me"
 msgstr "Beni hatırla"
@@ -216,37 +222,40 @@ msgstr "Beni hatırla"
 msgid "Send a new link"
 msgstr "Yeni bağlantı gönder"
 
+#: lib/authmk_oauth_provider_web/controllers/login_html/email_link.html.heex:49
 #: lib/authmk_oauth_provider_web/controllers/login_html/forgot_password.html.heex:50
 #, elixir-autogen, elixir-format
 msgid "Send link"
 msgstr "Bağlantı gönder"
 
-#: lib/authmk_oauth_provider_web/controllers/login_controller.ex:39
-#: lib/authmk_oauth_provider_web/controllers/login_html/new.html.heex:23
-#: lib/authmk_oauth_provider_web/controllers/login_html/new.html.heex:99
+#: lib/authmk_oauth_provider_web/controllers/login_controller.ex:40
+#: lib/authmk_oauth_provider_web/controllers/login_html/email_code.html.heex:47
+#: lib/authmk_oauth_provider_web/controllers/login_html/new.html.heex:32
+#: lib/authmk_oauth_provider_web/controllers/login_html/new.html.heex:108
 #: lib/authmk_oauth_provider_web/controllers/login_html/register.html.heex:85
+#: lib/authmk_oauth_provider_web/email_templates.ex:99
 #, elixir-autogen, elixir-format
 msgid "Sign in"
 msgstr "Oturum aç"
 
-#: lib/authmk_oauth_provider_web/controllers/login_html/new.html.heex:25
+#: lib/authmk_oauth_provider_web/controllers/login_html/new.html.heex:34
 #, elixir-autogen, elixir-format
 msgid "Sign in to %{realm}."
 msgstr "%{realm} alanında oturum açın."
 
-#: lib/authmk_oauth_provider_web/controllers/login_html/new.html.heex:120
+#: lib/authmk_oauth_provider_web/controllers/login_html/new.html.heex:129
 #, elixir-autogen, elixir-format
 msgid "Sign in with your email instead"
 msgstr "Bunun yerine e-postanızla oturum açın"
 
-#: lib/authmk_oauth_provider_web/controllers/login_html/new.html.heex:128
+#: lib/authmk_oauth_provider_web/controllers/login_html/new.html.heex:137
 #, elixir-autogen, elixir-format
 msgid "Sign in with your username instead"
 msgstr "Bunun yerine kullanıcı adınızla oturum açın"
 
-#: lib/authmk_oauth_provider_web/controllers/login_controller.ex:131
+#: lib/authmk_oauth_provider_web/controllers/login_controller.ex:250
 #: lib/authmk_oauth_provider_web/controllers/login_html/logout.html.heex:41
-#: lib/authmk_oauth_provider_web/controllers/login_html/new.html.heex:19
+#: lib/authmk_oauth_provider_web/controllers/login_html/new.html.heex:28
 #, elixir-autogen, elixir-format
 msgid "Sign out"
 msgstr "Oturumu kapat"
@@ -261,7 +270,7 @@ msgstr "Oturum kapatılsın mı?"
 msgid "Skip to content"
 msgstr "İçeriğe geç"
 
-#: lib/authmk_oauth_provider_web/controllers/login_controller.ex:279
+#: lib/authmk_oauth_provider_web/controllers/login_controller.ex:393
 #, elixir-autogen, elixir-format
 msgid "Some of your details aren't valid. Check them and try again."
 msgstr "Bilgilerinizden bazıları geçerli değil. Kontrol edip yeniden deneyin."
@@ -271,7 +280,8 @@ msgstr "Bilgilerinizden bazıları geçerli değil. Kontrol edip yeniden deneyin
 msgid "Something went wrong"
 msgstr "Bir sorun oluştu"
 
-#: lib/authmk_oauth_provider_web/controllers/login_controller.ex:283
+#: lib/authmk_oauth_provider_web/controllers/account_controller.ex:167
+#: lib/authmk_oauth_provider_web/controllers/login_controller.ex:397
 #, elixir-autogen, elixir-format
 msgid "Something went wrong. Please try again."
 msgstr "Bir sorun oluştu. Lütfen yeniden deneyin."
@@ -291,7 +301,7 @@ msgstr "Sistem teması"
 msgid "Taking you back to the app."
 msgstr "Uygulamaya geri dönüyorsunuz."
 
-#: lib/authmk_oauth_provider_web/controllers/login_controller.ex:276
+#: lib/authmk_oauth_provider_web/controllers/login_controller.ex:390
 #: lib/authmk_oauth_provider_web/controllers/login_html/reset_password.html.heex:36
 #, elixir-autogen, elixir-format
 msgid "That link has expired or was already used. Ask for a new one."
@@ -312,12 +322,12 @@ msgstr "Bu uygulama şunları görmek istiyor:"
 msgid "This server is in early development and is not ready for production use."
 msgstr "Bu sunucu geliştirmenin erken aşamasında ve üretim kullanımına hazır değil."
 
-#: lib/authmk_oauth_provider_web/controllers/login_html/new.html.heex:57
+#: lib/authmk_oauth_provider_web/controllers/login_html/new.html.heex:66
 #, elixir-autogen, elixir-format
 msgid "Username"
 msgstr "Kullanıcı adı"
 
-#: lib/authmk_oauth_provider_web/controllers/login_controller.ex:262
+#: lib/authmk_oauth_provider_web/controllers/login_controller.ex:376
 #, elixir-autogen, elixir-format
 msgid "Verify your email address first. We've sent you a link: open it, then sign in again."
 msgstr "Önce e-posta adresinizi doğrulayın. Size bir bağlantı gönderdik: açın, ardından yeniden oturum açın."
@@ -348,37 +358,37 @@ msgstr "Oturum açtınız"
 msgid "You're signed in to %{realm} as %{user}."
 msgstr "%{realm} alanında %{user} olarak oturum açtınız."
 
-#: lib/authmk_oauth_provider_web/controllers/login_controller.ex:297
+#: lib/authmk_oauth_provider_web/controllers/login_controller.ex:411
 #, elixir-autogen, elixir-format
 msgid "Your email address"
 msgstr "E-posta adresiniz"
 
-#: lib/authmk_oauth_provider_web/controllers/login_controller.ex:251
+#: lib/authmk_oauth_provider_web/controllers/login_controller.ex:356
 #, elixir-autogen, elixir-format
 msgid "Your email address is verified. You can sign in now."
 msgstr "E-posta adresiniz doğrulandı. Artık oturum açabilirsiniz."
 
-#: lib/authmk_oauth_provider_web/controllers/login_controller.ex:296
+#: lib/authmk_oauth_provider_web/controllers/login_controller.ex:410
 #, elixir-autogen, elixir-format
 msgid "Your name and profile details"
 msgstr "Adınız ve profil bilgileriniz"
 
-#: lib/authmk_oauth_provider_web/controllers/login_controller.ex:254
+#: lib/authmk_oauth_provider_web/controllers/login_controller.ex:359
 #, elixir-autogen, elixir-format
 msgid "Your password is changed. Sign in with your new password."
 msgstr "Parolanız değiştirildi. Yeni parolanızla oturum açın."
 
-#: lib/authmk_oauth_provider_web/controllers/login_controller.ex:299
+#: lib/authmk_oauth_provider_web/controllers/login_controller.ex:413
 #, elixir-autogen, elixir-format
 msgid "Your phone number"
 msgstr "Telefon numaranız"
 
-#: lib/authmk_oauth_provider_web/controllers/login_controller.ex:298
+#: lib/authmk_oauth_provider_web/controllers/login_controller.ex:412
 #, elixir-autogen, elixir-format
 msgid "Your postal address"
 msgstr "Posta adresiniz"
 
-#: lib/authmk_oauth_provider_web/controllers/login_controller.ex:300
+#: lib/authmk_oauth_provider_web/controllers/login_controller.ex:414
 #, elixir-autogen, elixir-format
 msgid "Your roles"
 msgstr "Rolleriniz"
@@ -393,87 +403,87 @@ msgstr "Uygulamanın gizlilik politikasını okuyun"
 msgid "Read the app's terms"
 msgstr "Uygulamanın koşullarını okuyun"
 
-#: lib/authmk_oauth_provider_web/controllers/login_html/new.html.heex:31
+#: lib/authmk_oauth_provider_web/controllers/login_html/new.html.heex:40
 #, elixir-autogen, elixir-format
 msgid "Sign in to continue to %{app}."
 msgstr "%{app} uygulamasına devam etmek için oturum açın."
 
-#: lib/authmk_oauth_provider_web/email_templates.ex:98
+#: lib/authmk_oauth_provider_web/email_templates.ex:147
 #, elixir-autogen, elixir-format
 msgid "Confirm deleting your %{realm} account"
 msgstr "%{realm} hesabınızın silinmesini onaylayın"
 
-#: lib/authmk_oauth_provider_web/email_templates.ex:91
+#: lib/authmk_oauth_provider_web/email_templates.ex:140
 #, elixir-autogen, elixir-format
 msgid "Confirm email address"
 msgstr "E-posta adresini onayla"
 
-#: lib/authmk_oauth_provider_web/email_templates.ex:62
+#: lib/authmk_oauth_provider_web/email_templates.ex:111
 #, elixir-autogen, elixir-format
 msgid "Confirm that this is your email address to sign in to %{realm}."
 msgstr "%{realm} alanında oturum açabilmek için bunun sizin e-posta adresiniz olduğunu onaylayın."
 
-#: lib/authmk_oauth_provider_web/email_templates.ex:88
+#: lib/authmk_oauth_provider_web/email_templates.ex:137
 #, elixir-autogen, elixir-format
 msgid "Confirm this address to make it your %{realm} account's email address."
 msgstr "Bu adresi %{realm} hesabınızın e-posta adresi yapmak için onaylayın."
 
-#: lib/authmk_oauth_provider_web/email_templates.ex:86
+#: lib/authmk_oauth_provider_web/email_templates.ex:135
 #, elixir-autogen, elixir-format
 msgid "Confirm your new email address for %{realm}"
 msgstr "%{realm} için yeni e-posta adresinizi onaylayın"
 
-#: lib/authmk_oauth_provider_web/email_templates.ex:100
+#: lib/authmk_oauth_provider_web/email_templates.ex:149
 #, elixir-autogen, elixir-format
 msgid "Delete my account"
 msgstr "Hesabımı sil"
 
-#: lib/authmk_oauth_provider_web/email_templates.ex:177
+#: lib/authmk_oauth_provider_web/email_templates.ex:245
 #, elixir-autogen, elixir-format
 msgid "If the button doesn't work, open this link:"
 msgstr "Düğme çalışmazsa şu bağlantıyı açın:"
 
-#: lib/authmk_oauth_provider_web/email_templates.ex:92
+#: lib/authmk_oauth_provider_web/email_templates.ex:141
 #, elixir-autogen, elixir-format
 msgid "If you didn't ask for this, ignore this email."
 msgstr "Bunu siz istemediyseniz bu e-postayı yok sayın."
 
-#: lib/authmk_oauth_provider_web/email_templates.ex:101
+#: lib/authmk_oauth_provider_web/email_templates.ex:150
 #, elixir-autogen, elixir-format
 msgid "If you didn't ask for this, ignore this email: your account stays."
 msgstr "Bunu siz istemediyseniz bu e-postayı yok sayın: hesabınız silinmez."
 
-#: lib/authmk_oauth_provider_web/email_templates.ex:64
+#: lib/authmk_oauth_provider_web/email_templates.ex:113
 #, elixir-autogen, elixir-format
 msgid "If you didn't create an account, ignore this email."
 msgstr "Hesap oluşturmadıysanız bu e-postayı yok sayın."
 
-#: lib/authmk_oauth_provider_web/email_templates.ex:70
+#: lib/authmk_oauth_provider_web/email_templates.ex:119
 #, elixir-autogen, elixir-format
 msgid "Reset your password for %{realm}"
 msgstr "%{realm} için parolanızı sıfırlayın"
 
-#: lib/authmk_oauth_provider_web/email_templates.ex:72
+#: lib/authmk_oauth_provider_web/email_templates.ex:121
 #, elixir-autogen, elixir-format
 msgid "Someone asked to reset the password of your %{realm} account. If it was you, choose a new one."
 msgstr "Biri %{realm} hesabınızın parolasını sıfırlamak istedi. Bu sizseniz yeni bir parola seçin."
 
-#: lib/authmk_oauth_provider_web/email_templates.ex:78
+#: lib/authmk_oauth_provider_web/email_templates.ex:127
 #, elixir-autogen, elixir-format
 msgid "The link works for an hour. If you didn't ask for it, ignore this email: your password stays the same."
 msgstr "Bağlantı bir saat geçerli. Bunu siz istemediyseniz bu e-postayı yok sayın: parolanız değişmez."
 
-#: lib/authmk_oauth_provider_web/email_templates.ex:99
+#: lib/authmk_oauth_provider_web/email_templates.ex:148
 #, elixir-autogen, elixir-format
 msgid "This deletes your %{realm} account for good."
 msgstr "Bu işlem %{realm} hesabınızı kalıcı olarak siler."
 
-#: lib/authmk_oauth_provider_web/email_templates.ex:63
+#: lib/authmk_oauth_provider_web/email_templates.ex:112
 #, elixir-autogen, elixir-format
 msgid "Verify email address"
 msgstr "E-posta adresini doğrula"
 
-#: lib/authmk_oauth_provider_web/email_templates.ex:60
+#: lib/authmk_oauth_provider_web/email_templates.ex:109
 #, elixir-autogen, elixir-format
 msgid "Verify your email address for %{realm}"
 msgstr "%{realm} için e-posta adresinizi doğrulayın"
@@ -483,6 +493,8 @@ msgstr "%{realm} için e-posta adresinizi doğrulayın"
 msgid "Backup code"
 msgstr "Yedek kod"
 
+#: lib/authmk_oauth_provider_web/controllers/account_html/two_factor_setup.html.heex:61
+#: lib/authmk_oauth_provider_web/controllers/login_html/email_code.html.heex:31
 #: lib/authmk_oauth_provider_web/controllers/login_html/two_factor.html.heex:35
 #, elixir-autogen, elixir-format
 msgid "Code"
@@ -508,22 +520,27 @@ msgstr "Doğrulama uygulamanızdaki 6 haneli kodu girin."
 msgid "Sign in again"
 msgstr "Yeniden oturum açın"
 
-#: lib/authmk_oauth_provider_web/controllers/login_controller.ex:267
+#: lib/authmk_oauth_provider_web/controllers/account_controller.ex:68
+#: lib/authmk_oauth_provider_web/controllers/login_controller.ex:367
+#: lib/authmk_oauth_provider_web/controllers/login_controller.ex:381
 #, elixir-autogen, elixir-format
 msgid "That code isn't right, or it has expired. Try again."
 msgstr "Bu kod doğru değil ya da süresi dolmuş. Yeniden deneyin."
 
-#: lib/authmk_oauth_provider_web/controllers/login_controller.ex:270
+#: lib/authmk_oauth_provider_web/controllers/login_controller.ex:384
 #, elixir-autogen, elixir-format
 msgid "That took too long. Sign in again."
 msgstr "Bu çok uzun sürdü. Yeniden oturum açın."
 
-#: lib/authmk_oauth_provider_web/controllers/login_controller.ex:273
+#: lib/authmk_oauth_provider_web/controllers/login_controller.ex:387
 #, elixir-autogen, elixir-format
 msgid "Too many wrong codes. Sign in again."
 msgstr "Çok fazla yanlış kod girildi. Yeniden oturum açın."
 
-#: lib/authmk_oauth_provider_web/controllers/login_controller.ex:67
+#: lib/authmk_oauth_provider_web/controllers/account_controller.ex:32
+#: lib/authmk_oauth_provider_web/controllers/account_html/two_factor.html.heex:8
+#: lib/authmk_oauth_provider_web/controllers/login_controller.ex:68
+#: lib/authmk_oauth_provider_web/controllers/login_html/new.html.heex:24
 #: lib/authmk_oauth_provider_web/controllers/login_html/two_factor.html.heex:8
 #, elixir-autogen, elixir-format
 msgid "Two-factor authentication"
@@ -543,3 +560,263 @@ msgstr "Bunun yerine doğrulama uygulamanızı kullanın"
 #, elixir-autogen, elixir-format
 msgid "Verify"
 msgstr "Doğrula"
+
+#: lib/authmk_oauth_provider_web/controllers/account_html/two_factor_setup.html.heex:14
+#, elixir-autogen, elixir-format
+msgid "1. Add the key to your app"
+msgstr "1. Anahtarı uygulamanıza ekleyin"
+
+#: lib/authmk_oauth_provider_web/controllers/account_html/two_factor_setup.html.heex:38
+#, elixir-autogen, elixir-format
+msgid "2. Save your backup codes"
+msgstr "2. Yedek kodlarınızı kaydedin"
+
+#: lib/authmk_oauth_provider_web/controllers/account_html/two_factor_setup.html.heex:56
+#, elixir-autogen, elixir-format
+msgid "3. Enter a code from the app"
+msgstr "3. Uygulamadaki kodu girin"
+
+#: lib/authmk_oauth_provider_web/controllers/account_html/two_factor.html.heex:15
+#, elixir-autogen, elixir-format
+msgid "Add a second step to signing in: a code from an authenticator app on your phone, after your password."
+msgstr "Oturum açmaya ikinci bir adım ekleyin: parolanızdan sonra telefonunuzdaki doğrulama uygulamasından bir kod."
+
+#: lib/authmk_oauth_provider_web/controllers/account_html/two_factor.html.heex:66
+#, elixir-autogen, elixir-format
+msgid "Back"
+msgstr "Geri"
+
+#: lib/authmk_oauth_provider_web/controllers/account_html.ex:16
+#, elixir-autogen, elixir-format
+msgid "Backup codes"
+msgstr "Yedek kodlar"
+
+#: lib/authmk_oauth_provider_web/controllers/account_html/two_factor_setup.html.heex:72
+#, elixir-autogen, elixir-format
+msgid "Cancel"
+msgstr "Vazgeç"
+
+#: lib/authmk_oauth_provider_web/controllers/account_html/backup_codes.html.heex:19
+#, elixir-autogen, elixir-format
+msgid "Done"
+msgstr "Tamam"
+
+#: lib/authmk_oauth_provider_web/controllers/account_html/two_factor.html.heex:38
+#, elixir-autogen, elixir-format
+msgid "Get new backup codes"
+msgstr "Yeni yedek kodlar al"
+
+#: lib/authmk_oauth_provider_web/controllers/account_html/two_factor_setup.html.heex:40
+#, elixir-autogen, elixir-format
+msgid "If you lose your phone, sign in with one of these instead. Each works once. Keep them somewhere safe: you won't see them again."
+msgstr "Telefonunuzu kaybederseniz bunlardan biriyle oturum açın. Her biri bir kez çalışır. Güvenli bir yerde saklayın: bunları bir daha göremeyeceksiniz."
+
+#: lib/authmk_oauth_provider_web/controllers/account_html/two_factor.html.heex:11
+#, elixir-autogen, elixir-format
+msgid "It's on: signing in asks for a code from your authenticator app, or one of your backup codes, after your password."
+msgstr "Açık: oturum açarken parolanızdan sonra doğrulama uygulamanızdan bir kod veya yedek kodlarınızdan biri istenir."
+
+#: lib/authmk_oauth_provider_web/controllers/account_html/two_factor_setup.html.heex:27
+#, elixir-autogen, elixir-format
+msgid "Key:"
+msgstr "Anahtar:"
+
+#: lib/authmk_oauth_provider_web/controllers/account_controller.ex:83
+#: lib/authmk_oauth_provider_web/controllers/account_html/backup_codes.html.heex:8
+#: lib/authmk_oauth_provider_web/controllers/account_html/two_factor.html.heex:33
+#, elixir-autogen, elixir-format
+msgid "New backup codes"
+msgstr "Yeni yedek kodlar"
+
+#: lib/authmk_oauth_provider_web/controllers/account_html/two_factor_setup.html.heex:32
+#, elixir-autogen, elixir-format
+msgid "Open in an authenticator app on this device"
+msgstr "Bu cihazdaki bir doğrulama uygulamasında aç"
+
+#: lib/authmk_oauth_provider_web/controllers/account_html/two_factor_setup.html.heex:21
+#, elixir-autogen, elixir-format
+msgid "QR code for your authenticator app"
+msgstr "Doğrulama uygulamanız için QR kod"
+
+#: lib/authmk_oauth_provider_web/controllers/account_html/two_factor_setup.html.heex:16
+#, elixir-autogen, elixir-format
+msgid "Scan the QR code with your authenticator app, or type in the key."
+msgstr "QR kodu doğrulama uygulamanızla tarayın veya anahtarı elle girin."
+
+#: lib/authmk_oauth_provider_web/controllers/account_html/two_factor.html.heex:60
+#, elixir-autogen, elixir-format
+msgid "Set up"
+msgstr "Kur"
+
+#: lib/authmk_oauth_provider_web/controllers/account_controller.ex:95
+#: lib/authmk_oauth_provider_web/controllers/account_html/two_factor_setup.html.heex:8
+#, elixir-autogen, elixir-format
+msgid "Set up two-factor authentication"
+msgstr "İki adımlı doğrulamayı kur"
+
+#: lib/authmk_oauth_provider_web/controllers/account_html/two_factor.html.heex:51
+#, elixir-autogen, elixir-format
+msgid "Signing in will ask for your password only."
+msgstr "Oturum açarken yalnızca parolanız istenecek."
+
+#: lib/authmk_oauth_provider_web/controllers/account_controller.ex:158
+#, elixir-autogen, elixir-format
+msgid "That password isn't right. Try again."
+msgstr "Parola doğru değil. Yeniden deneyin."
+
+#: lib/authmk_oauth_provider_web/controllers/account_html/two_factor.html.heex:54
+#, elixir-autogen, elixir-format
+msgid "Turn off"
+msgstr "Kapat"
+
+#: lib/authmk_oauth_provider_web/controllers/account_html/two_factor.html.heex:49
+#, elixir-autogen, elixir-format
+msgid "Turn off two-factor authentication"
+msgstr "İki adımlı doğrulamayı kapat"
+
+#: lib/authmk_oauth_provider_web/controllers/account_html/two_factor_setup.html.heex:68
+#, elixir-autogen, elixir-format
+msgid "Turn on"
+msgstr "Aç"
+
+#: lib/authmk_oauth_provider_web/controllers/account_controller.ex:161
+#, elixir-autogen, elixir-format
+msgid "Two-factor authentication is already on."
+msgstr "İki adımlı doğrulama zaten açık."
+
+#: lib/authmk_oauth_provider_web/controllers/account_controller.ex:152
+#, elixir-autogen, elixir-format
+msgid "Two-factor authentication is off."
+msgstr "İki adımlı doğrulama kapalı."
+
+#: lib/authmk_oauth_provider_web/controllers/account_controller.ex:151
+#, elixir-autogen, elixir-format
+msgid "Two-factor authentication is on."
+msgstr "İki adımlı doğrulama açık."
+
+#: lib/authmk_oauth_provider_web/controllers/account_controller.ex:164
+#, elixir-autogen, elixir-format
+msgid "Two-factor authentication isn't set up. Set it up first."
+msgstr "İki adımlı doğrulama kurulmamış. Önce kurun."
+
+#: lib/authmk_oauth_provider_web/controllers/account_html/two_factor.html.heex:35
+#, elixir-autogen, elixir-format
+msgid "Your old backup codes stop working."
+msgstr "Eski yedek kodlarınız artık çalışmaz."
+
+#: lib/authmk_oauth_provider_web/controllers/account_html/backup_codes.html.heex:10
+#, elixir-autogen, elixir-format
+msgid "Your old codes no longer work. Each of these works once. Keep them somewhere safe: you won't see them again."
+msgstr "Eski kodlarınız artık çalışmıyor. Bunların her biri bir kez çalışır. Güvenli bir yerde saklayın: bunları bir daha göremeyeceksiniz."
+
+#: lib/authmk_oauth_provider_web/controllers/login_html/new.html.heex:166
+#, elixir-autogen, elixir-format
+msgid "Email me a code"
+msgstr "Bana kod gönder"
+
+#: lib/authmk_oauth_provider_web/controllers/login_html/new.html.heex:156
+#, elixir-autogen, elixir-format
+msgid "Email me a sign-in link"
+msgstr "Bana oturum açma bağlantısı gönder"
+
+#: lib/authmk_oauth_provider_web/controllers/login_controller.ex:372
+#, elixir-autogen, elixir-format
+msgid "Enter a valid email address."
+msgstr "Geçerli bir e-posta adresi girin."
+
+#: lib/authmk_oauth_provider_web/email_templates.ex:70
+#, elixir-autogen, elixir-format
+msgid "Enter this code to sign in to %{realm}."
+msgstr "%{realm} hesabınızda oturum açmak için bu kodu girin."
+
+#: lib/authmk_oauth_provider_web/controllers/login_html/email_code.html.heex:16
+#, elixir-autogen, elixir-format
+msgid "Enter your email address and we'll send you a code to sign in with."
+msgstr "E-posta adresinizi girin, size oturum açmanız için bir kod gönderelim."
+
+#: lib/authmk_oauth_provider_web/controllers/login_html/email_link.html.heex:10
+#, elixir-autogen, elixir-format
+msgid "Enter your email address and we'll send you a link that signs you in."
+msgstr "E-posta adresinizi girin, size oturumunuzu açacak bir bağlantı gönderelim."
+
+#: lib/authmk_oauth_provider_web/controllers/login_html/email_code.html.heex:11
+#, elixir-autogen, elixir-format
+msgid "If %{email} belongs to an account here, we've sent it a code. Enter it below: it works for 10 minutes."
+msgstr "%{email} burada bir hesaba aitse ona bir kod gönderdik. Kodu aşağıya girin: 10 dakika geçerlidir."
+
+#: lib/authmk_oauth_provider_web/controllers/login_html/email_link.html.heex:16
+#, elixir-autogen, elixir-format
+msgid "If that address belongs to an account here, we've sent it a link. It works once, for 10 minutes."
+msgstr "Bu adres burada bir hesaba aitse ona bir bağlantı gönderdik. Bağlantı bir kez ve 10 dakika boyunca çalışır."
+
+#: lib/authmk_oauth_provider_web/controllers/login_html/email_link.html.heex:21
+#, elixir-autogen, elixir-format
+msgid "No email? Check your spam folder, or ask for another link."
+msgstr "E-posta gelmedi mi? İstenmeyen e-posta klasörünüze bakın veya yeni bir bağlantı isteyin."
+
+#: lib/authmk_oauth_provider_web/controllers/login_html/new.html.heex:147
+#, elixir-autogen, elixir-format
+msgid "No password?"
+msgstr "Parola olmadan mı?"
+
+#: lib/authmk_oauth_provider_web/controllers/login_html/email_link.html.heex:24
+#, elixir-autogen, elixir-format
+msgid "Send another link"
+msgstr "Yeni bağlantı gönder"
+
+#: lib/authmk_oauth_provider_web/controllers/login_html/email_code.html.heex:58
+#, elixir-autogen, elixir-format
+msgid "Send code"
+msgstr "Kod gönder"
+
+#: lib/authmk_oauth_provider_web/email_templates.ex:97
+#, elixir-autogen, elixir-format
+msgid "Sign in to %{realm}"
+msgstr "%{realm} hesabınızda oturum açın"
+
+#: lib/authmk_oauth_provider_web/controllers/login_controller.ex:194
+#: lib/authmk_oauth_provider_web/controllers/login_html/email_code.html.heex:8
+#, elixir-autogen, elixir-format
+msgid "Sign in with a code"
+msgstr "Kodla oturum aç"
+
+#: lib/authmk_oauth_provider_web/controllers/login_controller.ex:107
+#: lib/authmk_oauth_provider_web/controllers/login_html/email_link.html.heex:8
+#, elixir-autogen, elixir-format
+msgid "Sign in with a link"
+msgstr "Bağlantıyla oturum aç"
+
+#: lib/authmk_oauth_provider_web/email_templates.ex:71
+#, elixir-autogen, elixir-format
+msgid "Sign-in code"
+msgstr "Oturum açma kodu"
+
+#: lib/authmk_oauth_provider_web/email_templates.ex:73
+#, elixir-autogen, elixir-format
+msgid "The code works for 10 minutes. If you didn't ask for it, ignore this email: nobody can sign in without it."
+msgstr "Kod 10 dakika geçerlidir. Siz istemediyseniz bu e-postayı yok sayın: kod olmadan kimse oturum açamaz."
+
+#: lib/authmk_oauth_provider_web/email_templates.ex:101
+#, elixir-autogen, elixir-format
+msgid "The link works for 10 minutes. If you didn't ask for it, ignore this email: nobody can sign in without it."
+msgstr "Bağlantı 10 dakika geçerlidir. Siz istemediyseniz bu e-postayı yok sayın: bağlantı olmadan kimse oturum açamaz."
+
+#: lib/authmk_oauth_provider_web/controllers/login_controller.ex:370
+#, elixir-autogen, elixir-format
+msgid "Too many wrong codes. Ask for a new one."
+msgstr "Çok fazla yanlış kod girildi. Yeni bir kod isteyin."
+
+#: lib/authmk_oauth_provider_web/controllers/login_html/email_code.html.heex:64
+#, elixir-autogen, elixir-format
+msgid "Use another address, or get a new code"
+msgstr "Başka bir adres kullanın veya yeni kod alın"
+
+#: lib/authmk_oauth_provider_web/email_templates.ex:98
+#, elixir-autogen, elixir-format
+msgid "Use this link to sign in to %{realm}. It works once."
+msgstr "%{realm} hesabınızda oturum açmak için bu bağlantıyı kullanın. Yalnızca bir kez çalışır."
+
+#: lib/authmk_oauth_provider_web/email_templates.ex:69
+#, elixir-autogen, elixir-format
+msgid "Your sign-in code for %{realm}"
+msgstr "%{realm} için oturum açma kodunuz"

@@ -1,7 +1,7 @@
 defmodule AuthmkOAuthProvider.Emails do
   @moduledoc """
   Sends authmk's emails (email verification, password reset, email change,
-  account deletion) for the realm they are about, from our own templates
+  account deletion, sign-in links and codes) for the realm they are about, from our own templates
   (`AuthmkOAuthProviderWeb.EmailTemplates`): in the recipient's language,
   with the realm's branding.
 
@@ -29,7 +29,13 @@ defmodule AuthmkOAuthProvider.Emails do
   alias AuthmkOAuthProvider.Realms.{EmailSettings, Realm, Resolver}
   alias AuthmkOAuthProviderWeb.EmailTemplates
 
-  @type kind :: :verification | :reset_password | :change_email | :delete_account
+  @type kind ::
+          :verification
+          | :reset_password
+          | :change_email
+          | :delete_account
+          | :magic_link
+          | :email_code
 
   @doc """
   Sends an email of `kind` with the data authmk's callback got. `:ok`, or
@@ -62,14 +68,24 @@ defmodule AuthmkOAuthProvider.Emails do
   # field, the locale cookie, Accept-Language, the realm's default), with
   # the realm's branding.
   defp build(kind, data, ctx, realm, from) do
-    to = if kind == :change_email, do: data.new_email, else: data.user.email
     {name, branding, locale} = presentation(realm, ctx)
-    email = EmailTemplates.render(kind, data.url, name, branding, locale)
+
+    email =
+      case kind do
+        :email_code -> EmailTemplates.render_code(kind, data.otp, name, branding, locale)
+        _link -> EmailTemplates.render(kind, data.url, name, branding, locale)
+      end
+
+    to = recipient(kind, data)
 
     Swoosh.Email.new(to: to, from: from, subject: email.subject)
     |> Swoosh.Email.text_body(email.text)
     |> Swoosh.Email.html_body(email.html)
   end
+
+  defp recipient(:change_email, data), do: data.new_email
+  defp recipient(kind, data) when kind in [:magic_link, :email_code], do: data.email
+  defp recipient(_kind, data), do: data.user.email
 
   defp presentation(nil, _ctx),
     do:

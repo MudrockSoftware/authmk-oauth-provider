@@ -1,0 +1,171 @@
+defmodule AuthmkOAuthProviderWeb.AccountController do
+  @moduledoc """
+  A realm member's own two-factor authentication: turning it on with an
+  authenticator app, new backup codes, and turning it off. Server-rendered
+  forms, so they work without JavaScript, like the sign-in pages.
+
+  The authenticator's key and the backup codes come in authmk's response
+  bodies, which a form posting straight to authmk can't show, so turning
+  2FA on and new backup codes go through this controller
+  (`Authmk.run/4`). These forms carry a CSRF token, and authmk checks
+  their origin too. Turning 2FA off posts straight to authmk.
+
+  Only for someone signed in through this realm: anyone else is sent to
+  its sign-in page. 2FA is the user's, not the realm's: users are
+  server-wide, so it applies wherever they sign in.
+  """
+
+  use AuthmkOAuthProviderWeb, :controller
+
+  alias AuthmkOAuthProvider.Auth
+  alias AuthmkOAuthProvider.Realms.Sessions
+
+  plug Authmk.Plug.FetchSession, auth: AuthmkOAuthProvider.Auth
+  plug :put_layout, false
+  plug AuthmkOAuthProviderWeb.Plugs.RealmPage
+  plug AuthmkOAuthProviderWeb.Plugs.Locale
+  plug :require_realm_session
+
+  @doc "GET /realms/:realm/account/two-factor: whether 2FA is on, and the forms to change it."
+  def two_factor(conn, params) do
+    render(conn, :two_factor,
+      page_title: gettext("Two-factor authentication"),
+      enabled?: Map.get(conn.assigns.current_user, :two_factor_enabled) == true,
+      notice: notice(params),
+      error: error_message(params["error"]),
+      page_path: page_path(conn)
+    )
+  end
+
+  @doc """
+  POST /realms/:realm/account/two-factor: with the password, a new key for
+  an authenticator app and backup codes. 2FA is on once a code from the
+  app confirms it (`confirm_two_factor/2`).
+  """
+  def enable_two_factor(conn, params) do
+    case Authmk.run(Auth, conn, :enable_two_factor, %{"password" => string(params["password"])}) do
+      {:ok, %{totp_uri: uri, backup_codes: codes}, conn} -> render_setup(conn, uri, codes, nil)
+      {:error, error, conn} -> redirect_error(conn, error)
+    end
+  end
+
+  @doc """
+  POST /realms/:realm/account/two-factor/confirm: a code from the
+  authenticator app turns 2FA on. A wrong one shows the same key and codes
+  again: they come back from the form, only to show them; authmk checks
+  the code against the key it stored.
+  """
+  def confirm_two_factor(conn, params) do
+    case Authmk.run(Auth, conn, :verify_totp, %{"code" => string(params["code"])}) do
+      {:ok, _body, conn} ->
+        redirect(conn, to: page_path(conn, enabled: true))
+
+      {:error, %Authmk.Error{code: :invalid_two_factor_code}, conn} ->
+        render_setup(
+          conn,
+          string(params["totp_uri"]),
+          backup_codes(params["backup_codes"]),
+          gettext("That code isn't right, or it has expired. Try again.")
+        )
+
+      {:error, error, conn} ->
+        redirect_error(conn, error)
+    end
+  end
+
+  @doc "POST /realms/:realm/account/two-factor/backup-codes: new backup codes, with the password."
+  def backup_codes(conn, params) do
+    case Authmk.run(Auth, conn, :generate_backup_codes, %{
+           "password" => string(params["password"])
+         }) do
+      {:ok, %{backup_codes: codes}, conn} ->
+        render(conn, :backup_codes,
+          page_title: gettext("New backup codes"),
+          backup_codes: codes,
+          page_path: page_path(conn)
+        )
+
+      {:error, error, conn} ->
+        redirect_error(conn, error)
+    end
+  end
+
+  defp render_setup(conn, uri, codes, error) when is_binary(uri) do
+    render(conn, :two_factor_setup,
+      page_title: gettext("Set up two-factor authentication"),
+      totp_uri: uri,
+      secret: secret(uri),
+      qr_code: qr_code(uri),
+      backup_codes: codes,
+      error: error,
+      page_path: page_path(conn)
+    )
+  end
+
+  defp render_setup(conn, nil, _codes, _error), do: redirect(conn, to: page_path(conn))
+
+  defp redirect_error(conn, %Authmk.Error{code: code}),
+    do: redirect(conn, to: page_path(conn, error: code))
+
+  defp require_realm_session(conn, _opts) do
+    realm = conn.assigns.realm
+
+    with %{} = session <- conn.assigns.current_session,
+         %{} <- Sessions.current(realm, session) do
+      conn
+    else
+      _none -> conn |> redirect(to: "/realms/#{realm.name}/login") |> halt()
+    end
+  end
+
+  defp page_path(conn, query \\ []) do
+    base = "/realms/#{conn.assigns.realm.name}/account/two-factor"
+    if query == [], do: base, else: base <> "?" <> URI.encode_query(query)
+  end
+
+  # The key in the authenticator URI, in groups of four for typing it in.
+  defp secret(uri) do
+    with %URI{query: query} when is_binary(query) <- URI.parse(uri),
+         %{"secret" => secret} <- URI.decode_query(query) do
+      secret |> String.graphemes() |> Enum.chunk_every(4) |> Enum.map_join(" ", &Enum.join/1)
+    else
+      _none -> nil
+    end
+  end
+
+  # Dark on light whatever the theme: scanners need the contrast.
+  defp qr_code(uri) do
+    uri
+    |> EQRCode.encode()
+    |> EQRCode.svg(viewbox: true, color: "#000", background_color: "#FFF")
+  end
+
+  defp backup_codes(codes) when is_list(codes),
+    do: codes |> Enum.filter(&is_binary/1) |> Enum.take(50)
+
+  defp backup_codes(_codes), do: []
+
+  defp string(value) when is_binary(value) and value != "", do: value
+  defp string(_value), do: nil
+
+  defp notice(%{"enabled" => "true"}), do: gettext("Two-factor authentication is on.")
+  defp notice(%{"disabled" => "true"}), do: gettext("Two-factor authentication is off.")
+  defp notice(_params), do: nil
+
+  defp error_message(nil), do: nil
+
+  defp error_message("invalid_password"),
+    do: gettext("That password isn't right. Try again.")
+
+  defp error_message("two_factor_already_enabled"),
+    do: gettext("Two-factor authentication is already on.")
+
+  defp error_message("two_factor_not_enabled"),
+    do: gettext("Two-factor authentication isn't set up. Set it up first.")
+
+  defp error_message(code) when is_binary(code) do
+    Authmk.Error.message_for(code) || gettext("Something went wrong. Please try again.")
+  end
+
+  defp error_message(_code), do: nil
+end

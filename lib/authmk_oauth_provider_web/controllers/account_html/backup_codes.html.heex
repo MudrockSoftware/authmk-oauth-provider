@@ -1,0 +1,21 @@
+<Layouts.auth
+  flash={@flash}
+  realm_name={@realm_name}
+  locale_links={@locale_links}
+  branding={@branding}
+>
+  <div class="space-y-2">
+    <h1 class="text-2xl font-semibold">{gettext("New backup codes")}</h1>
+    <p class="text-sm text-base-content/70">
+      {gettext(
+        "Your old codes no longer work. Each of these works once. Keep them somewhere safe: you won't see them again."
+      )}
+    </p>
+  </div>
+
+  <.backup_code_list id="backup-codes" codes={@backup_codes} />
+
+  <.button id="backup-codes-done" variant="primary" href={@page_path} wide>
+    {gettext("Done")}
+  </.button>
+</Layouts.auth>

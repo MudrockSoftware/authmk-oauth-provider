@@ -32,11 +32,20 @@ defmodule AuthmkOAuthProviderWeb.Router do
     get "/login", LoginController, :new
     get "/login/continue", LoginController, :continue
     get "/login/two-factor", LoginController, :two_factor
+    get "/login/email-link", LoginController, :email_link
+    get "/login/email-code", LoginController, :email_code
+    post "/login/email-code", LoginController, :email_code_submit
     get "/consent", LoginController, :consent
     get "/logout", LoginController, :logout
     get "/register", LoginController, :register
     get "/forgot-password", LoginController, :forgot_password
     get "/reset-password", LoginController, :reset_password
+
+    # The signed-in member's own two-factor authentication.
+    get "/account/two-factor", AccountController, :two_factor
+    post "/account/two-factor", AccountController, :enable_two_factor
+    post "/account/two-factor/confirm", AccountController, :confirm_two_factor
+    post "/account/two-factor/backup-codes", AccountController, :backup_codes
   end
 
   # authmk within a realm (the realm is its tenant). It checks origins and

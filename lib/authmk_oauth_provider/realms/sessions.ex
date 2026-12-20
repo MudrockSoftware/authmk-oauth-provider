@@ -26,7 +26,8 @@ defmodule AuthmkOAuthProvider.Realms.Sessions do
   the same user's) move to the new session; the realm signed in to starts
   afresh.
   """
-  @spec record(String.t(), struct(), boolean(), struct() | nil) :: :ok
+  @spec record(String.t(), struct(), boolean(), %{id: String.t(), user_id: String.t()} | nil) ::
+          :ok
   def record(realm_id, session, remember_me, previous \\ nil) do
     now = now()
 

@@ -33,6 +33,17 @@ defmodule AuthmkOAuthProvider.Auth do
     # Time-ordered UUIDs: better index locality on every adapter.
     primary_key: :uuid_v7,
     tenant: &__MODULE__.tenant/1,
+    # EmailOTP's codes for verifying an address, resetting a password, and
+    # changing an address: the realm's pages use links for those, with the
+    # realm's rules (Realms.Policy); only signing in by code is used.
+    disabled_paths: [
+      "/email-otp/check-verification-otp",
+      "/email-otp/verify-email",
+      "/forget-password/email-otp",
+      "/email-otp/reset-password",
+      "/email-otp/request-email-change",
+      "/email-otp/change-email"
+    ],
     schema: [
       # A member can be turned off in a realm without leaving it.
       member: [additional_fields: [enabled: [type: :boolean, default: true, input: false]]]
@@ -48,7 +59,14 @@ defmodule AuthmkOAuthProvider.Auth do
       # Authenticator apps, backup codes, and trusted browsers. Users are
       # server-wide, so their second factor is too.
       # The second-step page says "30 days".
-      {Authmk.Plugins.TwoFactor, trust_device_days: 30},
+      {Authmk.Plugins.TwoFactor, issuer: &__MODULE__.two_factor_issuer/1, trust_device_days: 30},
+      # Signing in with a link or a code by email, where a realm allows it
+      # (Realms.LoginSettings). Never a sign-up: accounts come through
+      # registration, with the realm's rules.
+      {Authmk.Plugins.MagicLink,
+       send_magic_link: &__MODULE__.send_magic_link/2, disable_sign_up: true, expires_in: 600},
+      {Authmk.Plugins.EmailOTP,
+       send_otp: &__MODULE__.send_email_code/2, disable_sign_up: true, expires_in: 600},
       # Realms. They are created by the server, never by users.
       {Authmk.Plugins.Organization,
        allow_user_to_create_organization: false, membership_limit: 1_000_000_000},
@@ -148,6 +166,9 @@ defmodule AuthmkOAuthProvider.Auth do
   @doc false
   defdelegate sign_in_checks(user, remember_me, ctx), to: Policy, as: :sign_in_challenge
 
+  @doc false
+  defdelegate two_factor_issuer(ctx), to: Policy
+
   # Not an `Authmk` callback: a plugin's, which authmk also asks the auth
   # module. A realm's pages and emails carry its name.
   @doc false
@@ -167,4 +188,22 @@ defmodule AuthmkOAuthProvider.Auth do
   @impl Authmk
   def send_delete_account_verification(data, ctx),
     do: Emails.deliver(:delete_account, data, ctx)
+
+  # authmk's link is under /auth; signing in needs the realm's.
+  @doc false
+  def send_magic_link(data, ctx) do
+    case Resolver.context_realm(ctx) do
+      nil ->
+        {:error, :disabled}
+
+      realm ->
+        url = Resolver.realm_auth_link(realm, "/magic-link/verify", data.url)
+        Emails.deliver(:magic_link, %{data | url: url}, ctx)
+    end
+  end
+
+  # Only sign-in codes: the other kinds' endpoints are disabled above.
+  @doc false
+  def send_email_code(%{type: :sign_in} = data, ctx), do: Emails.deliver(:email_code, data, ctx)
+  def send_email_code(_data, _ctx), do: {:error, :disabled}
 end

@@ -94,13 +94,15 @@ defmodule AuthmkOAuthProvider.MixProject do
       # PostgreSQL and MySQL, picked at runtime with [database] adapter.
       {:postgrex, "~> 0.22", optional: true},
       {:myxql, "~> 0.9", optional: true},
-      {:authmk, "~> 1.2.3"},
+      {:authmk, "~> 1.3.0"},
+      # Passkeys (authmk's Passkey plugin).
+      {:wax_, "~> 0.7"},
       {:toml, "~> 0.7"},
       {:phoenix_html, "~> 4.1"},
       {:phoenix_live_reload, "~> 1.2", only: :dev},
       {:phoenix_live_view, "~> 1.2.0"},
       {:lazy_html, ">= 0.1.0", only: :test},
-      {:phoenix_live_dashboard, "~> 0.8.3"},
+      {:phoenix_live_dashboard, "~> 0.9.1"},
       {:swoosh, "~> 1.16"},
       # Swoosh's SMTP adapter ([email] delivery = "smtp").
       {:gen_smtp, "~> 1.3"},
@@ -113,7 +115,7 @@ defmodule AuthmkOAuthProvider.MixProject do
       {:telemetry_metrics_prometheus_core, "~> 1.2"},
       {:gettext, "~> 1.0"},
       {:jason, "~> 1.2"},
-      {:dns_cluster, "~> 0.2.0"},
+      {:dns_cluster, "~> 0.3.1"},
       {:bandit, "~> 1.5"},
       # The single binary (mix build.release.x86, build.release.aarch64).
       {:burrito_ng, "~> 1.0", runtime: false, optional: true},

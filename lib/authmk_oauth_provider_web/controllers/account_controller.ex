@@ -1,7 +1,7 @@
 defmodule AuthmkOAuthProviderWeb.AccountController do
   @moduledoc """
-  A realm member's own two-factor authentication: turning it on with an
-  authenticator app, new backup codes, and turning it off. Server-rendered
+  A realm member's own two-factor authentication (turning it on with an
+  authenticator app, new backup codes, and turning it off) and passkeys. Server-rendered
   forms, so they work without JavaScript, like the sign-in pages.
 
   The authenticator's key and the backup codes come in authmk's response
@@ -33,7 +33,8 @@ defmodule AuthmkOAuthProviderWeb.AccountController do
       enabled?: Map.get(conn.assigns.current_user, :two_factor_enabled) == true,
       notice: notice(params),
       error: error_message(params["error"]),
-      page_path: page_path(conn)
+      page_path: page_path(conn),
+      passkeys_path: "/realms/#{conn.assigns.realm.name}/account/passkeys"
     )
   end
 
@@ -89,6 +90,38 @@ defmodule AuthmkOAuthProviderWeb.AccountController do
         redirect_error(conn, error)
     end
   end
+
+  @doc """
+  GET /realms/:realm/account/passkeys: the member's passkeys, where the
+  realm allows them. Adding one needs JavaScript (WebAuthn); renaming and
+  removing post straight to authmk.
+  """
+  def passkeys(conn, params) do
+    realm = conn.assigns.realm
+
+    if conn.assigns.login_settings.passkeys do
+      case Authmk.run(Auth, conn, :list_passkeys) do
+        {:ok, passkeys, conn} ->
+          render(conn, :passkeys,
+            page_title: gettext("Passkeys"),
+            passkeys: Enum.sort_by(passkeys, & &1.inserted_at, DateTime),
+            notice: passkey_notice(params),
+            error: error_message(params["error"]),
+            page_path: "/realms/#{realm.name}/account/passkeys"
+          )
+
+        {:error, error, conn} ->
+          redirect_error(conn, error)
+      end
+    else
+      redirect(conn, to: page_path(conn))
+    end
+  end
+
+  defp passkey_notice(%{"added" => "true"}), do: gettext("Your passkey is added.")
+  defp passkey_notice(%{"renamed" => "true"}), do: gettext("Your passkey is renamed.")
+  defp passkey_notice(%{"removed" => "true"}), do: gettext("Your passkey is removed.")
+  defp passkey_notice(_params), do: nil
 
   defp render_setup(conn, uri, codes, error) when is_binary(uri) do
     render(conn, :two_factor_setup,
@@ -162,6 +195,8 @@ defmodule AuthmkOAuthProviderWeb.AccountController do
 
   defp error_message("two_factor_not_enabled"),
     do: gettext("Two-factor authentication isn't set up. Set it up first.")
+
+  defp error_message("passkey_not_found"), do: gettext("That passkey isn't on your account.")
 
   defp error_message(code) when is_binary(code) do
     Authmk.Error.message_for(code) || gettext("Something went wrong. Please try again.")

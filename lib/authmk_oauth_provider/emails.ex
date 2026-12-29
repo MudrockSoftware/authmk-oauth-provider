@@ -1,7 +1,7 @@
 defmodule AuthmkOAuthProvider.Emails do
   @moduledoc """
   Sends authmk's emails (email verification, password reset, email change,
-  account deletion, sign-in links and codes) for the realm they are about, from our own templates
+  account deletion, sign-in links and codes, new sign-in alerts) for the realm they are about, from our own templates
   (`AuthmkOAuthProviderWeb.EmailTemplates`): in the recipient's language,
   with the realm's branding.
 
@@ -36,6 +36,7 @@ defmodule AuthmkOAuthProvider.Emails do
           | :delete_account
           | :magic_link
           | :email_code
+          | :login_alert
 
   @doc """
   Sends an email of `kind` with the data authmk's callback got. `:ok`, or
@@ -72,8 +73,11 @@ defmodule AuthmkOAuthProvider.Emails do
 
     email =
       case kind do
-        :email_code -> EmailTemplates.render_code(kind, data.otp, name, branding, locale)
-        _link -> EmailTemplates.render(kind, data.url, name, branding, locale)
+        :email_code ->
+          EmailTemplates.render_code(kind, data.otp, name, branding, locale)
+
+        _link ->
+          EmailTemplates.render(kind, data.url, name, branding, locale, data[:details] || [])
       end
 
     to = recipient(kind, data)

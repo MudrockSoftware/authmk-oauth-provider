@@ -14,6 +14,11 @@ defmodule AuthmkOAuthProvider.Realms.LoginSettings do
     * `email_code`: members may sign in with a code sent to their email
       address. Off by default.
 
+    * `passkeys`: members may sign in with a passkey, and add passkeys to
+      their account. Off by default.
+    * `login_alerts`: members get an email when their account signs in
+      from a browser it hasn't recently signed in from. Off by default.
+
   A link or a code proves the member has the mailbox, so either marks the
   address verified. Neither signs anyone up: new accounts come through
   registration only. Two-factor authentication still applies.
@@ -34,6 +39,8 @@ defmodule AuthmkOAuthProvider.Realms.LoginSettings do
     field :verify_email, :boolean, default: false
     field :magic_link, :boolean, default: false
     field :email_code, :boolean, default: false
+    field :passkeys, :boolean, default: false
+    field :login_alerts, :boolean, default: false
 
     timestamps()
   end
@@ -43,7 +50,9 @@ defmodule AuthmkOAuthProvider.Realms.LoginSettings do
     :reset_password_allowed,
     :verify_email,
     :magic_link,
-    :email_code
+    :email_code,
+    :passkeys,
+    :login_alerts
   ]
 
   @doc "Changes to a realm's login settings."

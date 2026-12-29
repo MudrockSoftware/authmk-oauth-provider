@@ -15,6 +15,16 @@
       </p>
     </div>
     <.button
+      :if={@settings.passkeys}
+      id="account-passkeys"
+      variant="outline"
+      href={"/realms/#{@realm.name}/account/passkeys"}
+      wide
+    >
+      <.icon name="lucide-key-round" class="size-4" />
+      {gettext("Passkeys")}
+    </.button>
+    <.button
       id="account-two-factor"
       variant="outline"
       href={"/realms/#{@realm.name}/account/two-factor"}
@@ -140,11 +150,31 @@
     </p>
 
     <div
-      :if={@settings.magic_link || @settings.email_code}
-      id="sign-in-by-email"
+      :if={@settings.magic_link || @settings.email_code || @settings.passkeys}
+      id="sign-in-without-password"
       class="space-y-2 border-t border-base-300 pt-4"
     >
       <p class="text-center text-sm text-base-content/70">{gettext("No password?")}</p>
+      <div
+        :if={@settings.passkeys}
+        id="passkey-sign-in"
+        class="space-y-2"
+        data-passkey="sign-in"
+        data-auth-path={@auth_path}
+        data-redirect={@redirect_to}
+        data-two-factor={@two_factor_to}
+        data-error-cancelled={gettext("Signing in with a passkey was cancelled. Try again.")}
+        data-error-failed={
+          gettext("That passkey didn't work here. Try again, or sign in another way.")
+        }
+        hidden
+      >
+        <.button id="passkey-sign-in-button" type="button" variant="outline" wide>
+          <.icon name="lucide-key-round" class="size-4" />
+          {gettext("Sign in with a passkey")}
+        </.button>
+        <p data-passkey-error role="alert" class="text-sm text-error" hidden></p>
+      </div>
       <.button
         :if={@settings.magic_link}
         id="sign-in-with-link"

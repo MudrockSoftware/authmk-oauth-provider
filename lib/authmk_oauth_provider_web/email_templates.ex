@@ -19,7 +19,15 @@ defmodule AuthmkOAuthProviderWeb.EmailTemplates do
   alias Phoenix.HTML.Safe
 
   @type kind ::
-          :verification | :reset_password | :change_email | :delete_account | :magic_link
+          :verification
+          | :reset_password
+          | :change_email
+          | :delete_account
+          | :magic_link
+          | :login_alert
+
+  @typedoc "Facts an email lists (a login alert's time, browser, and IP address)."
+  @type details :: [{:time | :browser | :ip_address, String.t()}]
 
   @type email :: %{subject: String.t(), text: String.t(), html: String.t()}
 
@@ -35,15 +43,18 @@ defmodule AuthmkOAuthProviderWeb.EmailTemplates do
   @doc """
   An email of `kind` with a link to `url`, for the realm called
   `realm_name`, in `locale`. `branding` is the realm's, or `nil`.
+  `details` are listed above the link.
   """
-  @spec render(kind(), String.t(), String.t(), Branding.t() | nil, String.t()) :: email()
-  def render(kind, url, realm_name, branding, locale) do
+  @spec render(kind(), String.t(), String.t(), Branding.t() | nil, String.t(), details()) ::
+          email()
+  def render(kind, url, realm_name, branding, locale, details \\ []) do
     Gettext.with_locale(AuthmkOAuthProviderWeb.Gettext, locale, fn ->
       copy = copy(kind, realm_name)
       primary = (branding && branding.primary_color) || Branding.themes().light.primary
 
       assigns =
         Map.merge(copy, %{
+          details: Enum.map(details, fn {key, value} -> {detail_label(key), value} end),
           code: nil,
           url: url,
           realm_name: realm_name,
@@ -79,6 +90,7 @@ defmodule AuthmkOAuthProviderWeb.EmailTemplates do
 
       assigns =
         Map.merge(copy, %{
+          details: [],
           code: code,
           url: nil,
           realm_name: realm_name,
@@ -90,6 +102,26 @@ defmodule AuthmkOAuthProviderWeb.EmailTemplates do
 
       %{subject: copy.subject, text: text(assigns), html: html(assigns)}
     end)
+  end
+
+  defp detail_label(:time), do: gettext("When")
+  defp detail_label(:browser), do: gettext("Browser")
+  defp detail_label(:ip_address), do: gettext("IP address")
+
+  defp copy(:login_alert, realm) do
+    %{
+      subject: gettext("New sign-in to your %{realm} account", realm: realm),
+      intro:
+        gettext(
+          "Your %{realm} account was just signed in to from a browser it hasn't used before.",
+          realm: realm
+        ),
+      action: gettext("Review your account's security"),
+      outro:
+        gettext(
+          "If this was you, there's nothing to do. If it wasn't, reset your password now and turn on two-factor authentication."
+        )
+    }
   end
 
   defp copy(:magic_link, realm) do
@@ -165,7 +197,7 @@ defmodule AuthmkOAuthProviderWeb.EmailTemplates do
 
   defp text(assigns) do
     """
-    #{assigns.intro}
+    #{assigns.intro}#{text_details(assigns.details)}
 
     #{assigns.action}: #{assigns.url}
 
@@ -174,6 +206,11 @@ defmodule AuthmkOAuthProviderWeb.EmailTemplates do
     #{assigns.realm_name}
     """
   end
+
+  defp text_details([]), do: ""
+
+  defp text_details(details),
+    do: "\n\n" <> Enum.map_join(details, "\n", fn {label, value} -> "#{label}: #{value}" end)
 
   defp html(assigns) do
     assigns =
@@ -226,6 +263,18 @@ defmodule AuthmkOAuthProviderWeb.EmailTemplates do
                       {@subject}
                     </h1>
                     <p style="margin:0 0 24px;">{@intro}</p>
+                    <table
+                      :if={@details != []}
+                      role="presentation"
+                      cellpadding="0"
+                      cellspacing="0"
+                      style="margin:0 0 24px;font-size:14px;"
+                    >
+                      <tr :for={{label, value} <- @details}>
+                        <td style={"padding:2px 16px 2px 0;color:#{@muted};"}>{label}</td>
+                        <td style="padding:2px 0;">{value}</td>
+                      </tr>
+                    </table>
                     <p
                       :if={@code}
                       aria-label={@action}

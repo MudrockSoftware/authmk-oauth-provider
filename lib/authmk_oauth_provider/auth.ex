@@ -33,17 +33,10 @@ defmodule AuthmkOAuthProvider.Auth do
     # Time-ordered UUIDs: better index locality on every adapter.
     primary_key: :uuid_v7,
     tenant: &__MODULE__.tenant/1,
-    # EmailOTP's codes for verifying an address, resetting a password, and
-    # changing an address: the realm's pages use links for those, with the
-    # realm's rules (Realms.Policy); only signing in by code is used.
-    disabled_paths: [
-      "/email-otp/check-verification-otp",
-      "/email-otp/verify-email",
-      "/forget-password/email-otp",
-      "/email-otp/reset-password",
-      "/email-otp/request-email-change",
-      "/email-otp/change-email"
-    ],
+    # Links authmk builds (emails, error pages) under the realm's authmk.
+    endpoint_base_url: &__MODULE__.endpoint_base_url/1,
+    # Checking a sign-in code without using it up: our pages never need it.
+    disabled_paths: ["/email-otp/check-verification-otp"],
     schema: [
       # A member can be turned off in a realm without leaving it.
       member: [additional_fields: [enabled: [type: :boolean, default: true, input: false]]]
@@ -65,8 +58,21 @@ defmodule AuthmkOAuthProvider.Auth do
       # registration, with the realm's rules.
       {Authmk.Plugins.MagicLink,
        send_magic_link: &__MODULE__.send_magic_link/2, disable_sign_up: true, expires_in: 600},
+      # Only sign-in codes: the realm's pages use links for verifying an
+      # address, resetting a password, and changing an address.
       {Authmk.Plugins.EmailOTP,
-       send_otp: &__MODULE__.send_email_code/2, disable_sign_up: true, expires_in: 600},
+       send_otp: &__MODULE__.send_email_code/2,
+       types: [:sign_in],
+       disable_sign_up: true,
+       expires_in: 600},
+      # Passkeys, where a realm allows them (Realms.LoginSettings). One that
+      # verified the user (PIN, biometrics) counts as two factors.
+      # On the realm's frontend URL, named after the realm.
+      {Authmk.Plugins.Passkey,
+       origin: &__MODULE__.passkey_origin/1,
+       rp_id: &__MODULE__.passkey_rp_id/1,
+       rp_name: &__MODULE__.passkey_rp_name/1,
+       user_verification: "preferred"},
       # Realms. They are created by the server, never by users.
       {Authmk.Plugins.Organization,
        allow_user_to_create_organization: false, membership_limit: 1_000_000_000},
@@ -131,6 +137,18 @@ defmodule AuthmkOAuthProvider.Auth do
   defdelegate endpoint_url(name, ctx), to: Resolver
 
   @doc false
+  defdelegate endpoint_base_url(ctx), to: Resolver
+
+  @doc false
+  defdelegate passkey_origin(ctx), to: Resolver
+
+  @doc false
+  defdelegate passkey_rp_id(ctx), to: Resolver
+
+  @doc false
+  defdelegate passkey_rp_name(ctx), to: Resolver
+
+  @doc false
   defdelegate metadata(document), to: Resolver
 
   @doc false
@@ -189,21 +207,23 @@ defmodule AuthmkOAuthProvider.Auth do
   def send_delete_account_verification(data, ctx),
     do: Emails.deliver(:delete_account, data, ctx)
 
-  # authmk's link is under /auth; signing in needs the realm's.
+  # Not an authmk callback: AuthmkOAuthProvider.LoginAlerts runs it in
+  # authmk's background, as authmk runs its own emails.
+  @doc false
+  def send_login_alert(data, ctx), do: AuthmkOAuthProvider.LoginAlerts.deliver(data, ctx)
+
   @doc false
   def send_magic_link(data, ctx) do
     case Resolver.context_realm(ctx) do
       nil ->
         {:error, :disabled}
 
-      realm ->
-        url = Resolver.realm_auth_link(realm, "/magic-link/verify", data.url)
-        Emails.deliver(:magic_link, %{data | url: url}, ctx)
+      _realm ->
+        Emails.deliver(:magic_link, data, ctx)
     end
   end
 
-  # Only sign-in codes: the other kinds' endpoints are disabled above.
+  # Only sign-in codes (EmailOTP's `types` above).
   @doc false
-  def send_email_code(%{type: :sign_in} = data, ctx), do: Emails.deliver(:email_code, data, ctx)
-  def send_email_code(_data, _ctx), do: {:error, :disabled}
+  def send_email_code(data, ctx), do: Emails.deliver(:email_code, data, ctx)
 end

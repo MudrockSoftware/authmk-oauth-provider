@@ -1,0 +1,121 @@
+<Layouts.auth
+  flash={@flash}
+  realm_name={@realm_name}
+  locale_links={@locale_links}
+  branding={@branding}
+>
+  <div class="space-y-2">
+    <h1 class="text-2xl font-semibold">{gettext("Passkeys")}</h1>
+    <p class="text-sm text-base-content/70">
+      {gettext(
+        "Sign in with your fingerprint, face, screen lock, or a security key instead of your password."
+      )}
+    </p>
+  </div>
+
+  <.alert :if={@notice} kind={:info} id="passkeys-notice">{@notice}</.alert>
+  <.alert :if={@error} kind={:error} id="passkeys-error">{@error}</.alert>
+
+  <p :if={@passkeys == []} id="passkeys-empty" class="text-sm text-base-content/70">
+    {gettext("You have no passkeys yet.")}
+  </p>
+
+  <ul :if={@passkeys != []} id="passkeys" class="space-y-4">
+    <li
+      :for={passkey <- @passkeys}
+      id={"passkey-#{passkey.id}"}
+      class="space-y-3 rounded-box border border-base-300 p-4"
+    >
+      <div class="flex items-start gap-3">
+        <.icon name="lucide-key-round" class="mt-0.5 size-5 shrink-0 text-base-content/70" />
+        <div class="min-w-0">
+          <p class="font-medium break-words">{passkey.name || gettext("Passkey")}</p>
+          <p class="text-sm text-base-content/70">
+            {gettext("Added %{date}", date: Calendar.strftime(passkey.inserted_at, "%Y-%m-%d"))}
+            <span :if={passkey.backed_up}>· {gettext("Synced")}</span>
+          </p>
+        </div>
+      </div>
+
+      <form
+        id={"rename-passkey-#{passkey.id}"}
+        method="post"
+        action={@auth_path <> "/passkey/update-passkey"}
+        class="flex items-end gap-2"
+      >
+        <input type="hidden" name="passkey_id" value={passkey.id} />
+        <input type="hidden" name="authmk_redirect" value={@page_path <> "?renamed=true"} />
+        <input type="hidden" name="authmk_error_redirect" value={@page_path} />
+        <div class="flex-1">
+          <.input
+            id={"passkey-name-#{passkey.id}"}
+            name="name"
+            value={passkey.name}
+            label={gettext("Name")}
+            maxlength="100"
+            required
+          />
+        </div>
+        <.button variant="outline" type="submit">{gettext("Rename")}</.button>
+      </form>
+
+      <form
+        id={"remove-passkey-#{passkey.id}"}
+        method="post"
+        action={@auth_path <> "/passkey/delete-passkey"}
+      >
+        <input type="hidden" name="passkey_id" value={passkey.id} />
+        <input type="hidden" name="authmk_redirect" value={@page_path <> "?removed=true"} />
+        <input type="hidden" name="authmk_error_redirect" value={@page_path} />
+        <.button variant="ghost" type="submit" size="sm">
+          <.icon name="lucide-trash-2" class="size-4" />
+          {gettext("Remove")}
+        </.button>
+      </form>
+    </li>
+  </ul>
+
+  <form
+    id="passkey-add-form"
+    class="space-y-4 border-t border-base-300 pt-6"
+    data-passkey="register"
+    data-auth-path={@auth_path}
+    data-redirect={@page_path <> "?added=true"}
+    data-error-cancelled={gettext("Adding a passkey was cancelled. Try again.")}
+    data-error-failed={gettext("That passkey couldn't be added. Try again.")}
+    hidden
+  >
+    <h2 class="font-medium">{gettext("Add a passkey")}</h2>
+    <.input
+      id="passkey-add-name"
+      name="name"
+      value=""
+      label={gettext("Name (optional)")}
+      maxlength="100"
+    />
+    <p data-passkey-error role="alert" class="text-sm text-error" hidden></p>
+    <.button variant="primary" type="submit" wide>
+      <.icon name="lucide-plus" class="size-4" />
+      {gettext("Add a passkey")}
+    </.button>
+  </form>
+
+  <p id="passkeys-unsupported" class="text-sm text-base-content/70" data-passkey-unsupported>
+    {gettext("To add a passkey, use a browser with JavaScript and passkey support.")}
+  </p>
+
+  <p class="text-center text-sm">
+    <.link
+      id="passkeys-two-factor"
+      class="link"
+      href={"/realms/#{@realm.name}/account/two-factor"}
+    >
+      {gettext("Two-factor authentication")}
+    </.link>
+  </p>
+  <p class="text-center text-sm">
+    <.link id="passkeys-back" class="link" href={"/realms/#{@realm.name}/login"}>
+      {gettext("Back")}
+    </.link>
+  </p>
+</Layouts.auth>

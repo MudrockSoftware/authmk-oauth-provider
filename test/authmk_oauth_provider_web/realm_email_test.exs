@@ -32,9 +32,19 @@ defmodule AuthmkOAuthProviderWeb.RealmEmailTest do
         assert email.from == {"Acme Inc.", "no-reply@id.test"}
         assert email.to == [{"", "ada@example.com"}]
         assert email.subject == "Reset your password for Acme Inc."
-        assert email.text_body =~ "http://localhost:4002/auth/reset-password/"
+        assert email.text_body =~ "http://localhost:4002/realms/acme/auth/reset-password/"
         assert email.html_body =~ "Acme Inc."
+        send(self(), {:reset_email, email})
       end)
+
+      # The link works under the realm, and goes on to the redirect_to page.
+      assert_received {:reset_email, email}
+
+      [link] =
+        Regex.run(~r{http://localhost:4002/realms/acme/auth/reset-password/\S+}, email.text_body)
+
+      conn = get(build_conn(), link)
+      assert "http://localhost:4002/reset?token=" <> _ = redirected_to(conn)
     end
 
     test "come in the page's language, or the browser's", %{conn: conn} do

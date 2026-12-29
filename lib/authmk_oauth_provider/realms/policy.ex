@@ -32,6 +32,11 @@ defmodule AuthmkOAuthProvider.Realms.Policy do
       allows it (`Realms.LoginSettings`), and only for its enabled members:
       anyone else gets the same answer, and no email. Codes by email only
       sign in.
+    * Passkeys only where the realm allows them; adding, renaming, and
+      removing them needs a live sign-in through the realm.
+    * Each sign-in through a realm records the browser, and emails the
+      member about one they haven't used, where the realm asks
+      (`AuthmkOAuthProvider.LoginAlerts`).
     * Turning 2FA on or off and new backup codes need a live sign-in
       through the realm (its account page, `AccountController`).
     * Dynamic client registration follows the realm's
@@ -75,8 +80,9 @@ defmodule AuthmkOAuthProvider.Realms.Policy do
     sign_in_email_otp: :email_code
   }
 
-  # Changes to the signed-in user's second factor: only with a live sign-in
-  # through the realm they go through, as its account page needs.
+  # Changes to the signed-in user's second factor and passkeys: only with a
+  # live sign-in through the realm they go through, as its account pages
+  # need.
   @two_factor_settings [
     :enable_two_factor,
     :disable_two_factor,
@@ -84,6 +90,16 @@ defmodule AuthmkOAuthProvider.Realms.Policy do
     :generate_backup_codes,
     :view_backup_codes
   ]
+
+  @passkey_settings [
+    :passkey_register_options,
+    :passkey_verify_registration,
+    :list_passkeys,
+    :update_passkey,
+    :delete_passkey
+  ]
+
+  @passkey_sign_in [:passkey_authenticate_options, :passkey_verify_authentication]
 
   # The OAuth endpoints that act for the signed-in user.
   @oauth_sign_in [:oauth2_authorize]
@@ -153,6 +169,20 @@ defmodule AuthmkOAuthProvider.Realms.Policy do
     end
   end
 
+  def before_endpoint(endpoint, %Context{} = ctx)
+      when endpoint in @passkey_sign_in or endpoint in @passkey_settings do
+    with %Realm{} = realm <- Resolver.context_realm(ctx),
+         true <- Realms.login_settings(realm).passkeys do
+      cond do
+        endpoint in @passkey_sign_in -> {:cont, ctx}
+        live_realm_session?(ctx) -> {:cont, ctx}
+        true -> {:halt, Error.new(:unauthorized)}
+      end
+    else
+      _off -> {:halt, Error.new(:feature_disabled)}
+    end
+  end
+
   def before_endpoint(endpoint, %Context{} = ctx) when endpoint in @two_factor_settings do
     if live_realm_session?(ctx), do: {:cont, ctx}, else: {:halt, Error.new(:unauthorized)}
   end
@@ -194,14 +224,11 @@ defmodule AuthmkOAuthProvider.Realms.Policy do
       else: answer_without_sending(ctx, %{status: true}, [:callback_url, :error_callback_url])
   end
 
-  defp email_sign_in(:send_verification_otp, realm, %Context{params: %{type: "sign-in"}} = ctx) do
+  defp email_sign_in(:send_verification_otp, realm, ctx) do
     if email_member?(realm, ctx),
       do: {:cont, ctx},
       else: answer_without_sending(ctx, %{success: true}, [])
   end
-
-  defp email_sign_in(:send_verification_otp, _realm, _ctx),
-    do: {:halt, Error.new(:feature_disabled)}
 
   defp email_sign_in(_endpoint, _realm, ctx), do: {:cont, ctx}
 
@@ -514,7 +541,8 @@ defmodule AuthmkOAuthProvider.Realms.Policy do
       realm ->
         data = Context.sign_in_data(ctx)
         remember_me = data["realm_remember_me"] == true
-        Sessions.record(realm.id, session, remember_me, previous_session(data))
+        :ok = Sessions.record(realm.id, session, remember_me, previous_session(data))
+        AuthmkOAuthProvider.LoginAlerts.signed_in(realm, session, ctx)
     end
   end
 

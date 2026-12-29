@@ -109,6 +109,7 @@ defmodule AuthmkOAuthProviderWeb.LoginController do
           sent: params["sent"] == "true",
           error: error_message(params["error"]),
           callback_url: continue_path(realm, oauth_query),
+          remember_me: realm.remember_me,
           error_to: here,
           sent_to: page_path(realm, "/login/email-link", oauth_query: oauth_query, sent: true),
           login_path: page_path(realm, "/login", oauth_query: oauth_query)

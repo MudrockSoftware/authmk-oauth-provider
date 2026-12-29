@@ -46,6 +46,16 @@
         autocomplete="email"
         required
       />
+      <%!-- authmk remembers magic-link sessions unless told not to. --%>
+      <input :if={!@remember_me} type="hidden" name="remember_me" value="false" />
+      <.input
+        :if={@remember_me}
+        id="email-link-remember-me"
+        name="remember_me"
+        type="checkbox"
+        value={false}
+        label={gettext("Remember me")}
+      />
       <.button variant="primary" type="submit" wide>{gettext("Send link")}</.button>
     </form>
   <% end %>

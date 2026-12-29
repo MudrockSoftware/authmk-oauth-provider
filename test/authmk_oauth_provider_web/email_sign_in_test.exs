@@ -99,7 +99,7 @@ defmodule AuthmkOAuthProviderWeb.EmailSignInTest do
   describe "both off (the default)" do
     test "the sign-in page offers neither, and authmk refuses them", %{client: client} do
       page = login_page(build_conn(), client)
-      refute has?(document(page), "#sign-in-by-email")
+      refute has?(document(page), "#sign-in-without-password")
 
       assert redirected_to(get(build_conn(), "/realms/acme/login/email-link")) ==
                "/realms/acme/login"
@@ -152,6 +152,28 @@ defmodule AuthmkOAuthProviderWeb.EmailSignInTest do
       again = get(build_conn(), path_of(url))
       assert location(again) =~ "/realms/acme/login/email-link?"
       assert location(again) =~ "error="
+    end
+
+    test "the link keeps the remember me choice", %{realm: realm} do
+      {:ok, realm} = Realms.update(realm, %{remember_me: true})
+
+      for {extra, remembered} <- [{%{"remember_me" => "true"}, true}, {%{}, false}] do
+        extra = Map.put(extra, "email", "ada@example.com")
+        page = get(build_conn(), "/realms/acme/login/email-link")
+        assert has?(document(page), "#email-link-remember-me")
+        sent = submit(page, form(document(page), "email-link-form"), extra)
+        [url] = Regex.run(~r{http://\S+/magic-link/verify\?\S+}, sent_email().text_body)
+        get(recycle(sent), path_of(url))
+
+        assert [%{remember_me: ^remembered}] = Repo.all(RealmSession)
+        Repo.delete_all(RealmSession)
+      end
+
+      # A realm without remember me offers no choice, and never remembers.
+      {:ok, _realm} = Realms.update(realm, %{remember_me: false})
+      page = get(build_conn(), "/realms/acme/login/email-link")
+      refute has?(document(page), "#email-link-remember-me")
+      assert {_action, %{"remember_me" => "false"}} = form(document(page), "email-link-form")
     end
 
     test "only members get one, and the answer is the same", %{client: client} do
@@ -274,7 +296,7 @@ defmodule AuthmkOAuthProviderWeb.EmailSignInTest do
              %{email: "ada@example.com", otp: "123456", password: "x"}}
           ] do
         conn = build_conn() |> put_req_header("origin", base_url()) |> post(path, params)
-        assert conn.status == 404
+        assert conn.status in [400, 404]
       end
 
       refute_email_sent()

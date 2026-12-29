@@ -61,6 +61,12 @@
     </form>
   <% end %>
 
+  <p :if={@login_settings.passkeys} class="text-center text-sm">
+    <.link id="two-factor-passkeys" class="link" href={@passkeys_path}>
+      {gettext("Passkeys")}
+    </.link>
+  </p>
+
   <p class="text-center text-sm">
     <.link id="two-factor-back" class="link" href={"/realms/#{@realm.name}/login"}>
       {gettext("Back")}

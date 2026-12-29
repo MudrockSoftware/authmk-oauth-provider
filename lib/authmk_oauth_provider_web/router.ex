@@ -46,6 +46,7 @@ defmodule AuthmkOAuthProviderWeb.Router do
     post "/account/two-factor", AccountController, :enable_two_factor
     post "/account/two-factor/confirm", AccountController, :confirm_two_factor
     post "/account/two-factor/backup-codes", AccountController, :backup_codes
+    get "/account/passkeys", AccountController, :passkeys
   end
 
   # authmk within a realm (the realm is its tenant). It checks origins and

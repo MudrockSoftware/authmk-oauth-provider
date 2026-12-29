@@ -19,6 +19,7 @@ import {Socket} from "phoenix"
 import {LiveSocket} from "phoenix_live_view"
 import {hooks as colocatedHooks} from "phoenix-colocated/authmk_oauth_provider"
 import topbar from "topbar"
+import {setUpPasskeys} from "./passkeys"
 
 const csrfToken = document.querySelector("meta[name='csrf-token']")?.getAttribute("content")
 const liveSocket = new LiveSocket("/live", Socket, {
@@ -36,6 +37,9 @@ window.addEventListener("phx:page-loading-stop", _info => topbar.hide())
 // Forms that only carry a request on (like continuing after sign-in) go
 // at once; without JavaScript, their button does it.
 document.querySelectorAll<HTMLFormElement>("form[data-auto-submit]").forEach(form => form.requestSubmit())
+
+// Passkey buttons and forms on a realm's pages.
+setUpPasskeys()
 
 // connect if there are any LiveViews on the page
 liveSocket.connect()

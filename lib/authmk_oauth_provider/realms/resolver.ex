@@ -67,18 +67,39 @@ defmodule AuthmkOAuthProvider.Realms.Resolver do
   def realm_url(%Realm{name: name} = realm), do: base_url(realm) <> "/realms/" <> name
 
   @doc """
-  A link authmk made for an email (`url`, under `/auth`), moved to the
-  realm's authmk (`/realms/{realm}/auth`), so it runs with the realm as its
-  tenant. The query (the token, callbacks) stays.
+  authmk's `endpoint_base_url`: the realm's authmk
+  (`/realms/{realm}/auth`), so links authmk builds (in emails, to error
+  pages) run with the realm as their tenant. Outside a realm, `/auth`.
   """
-  @spec realm_auth_link(Realm.t(), String.t(), String.t()) :: String.t()
-  def realm_auth_link(%Realm{} = realm, path, url) do
-    link = realm_url(realm) <> "/auth" <> path
-
-    case URI.parse(url).query do
-      nil -> link
-      query -> link <> "?" <> query
+  @spec endpoint_base_url(Authmk.Context.t()) :: String.t()
+  def endpoint_base_url(ctx) do
+    case context_realm(ctx) do
+      %Realm{} = realm -> realm_url(realm) <> "/auth"
+      nil -> AuthmkOAuthProvider.Config.get().server.public_url <> "/auth"
     end
+  end
+
+  @doc "The Passkey plugin's `origin`: the realm's public URL's origin."
+  @spec passkey_origin(Authmk.Context.t()) :: String.t() | nil
+  def passkey_origin(ctx) do
+    with %URI{} = uri <- realm_uri(ctx), do: URI.to_string(%URI{uri | path: nil, query: nil})
+  end
+
+  @doc "The Passkey plugin's `rp_id`: the realm's public host."
+  @spec passkey_rp_id(Authmk.Context.t()) :: String.t() | nil
+  def passkey_rp_id(ctx) do
+    with %URI{host: host} <- realm_uri(ctx), do: host
+  end
+
+  @doc "The Passkey plugin's `rp_name`: the realm's name, as authenticators show it."
+  @spec passkey_rp_name(Authmk.Context.t()) :: String.t() | nil
+  def passkey_rp_name(ctx) do
+    with %Realm{} = realm <- context_realm(ctx), do: realm.display_name || realm.name
+  end
+
+  # Outside a realm: nil, for the plugin's defaults.
+  defp realm_uri(ctx) do
+    with %Realm{} = realm <- context_realm(ctx), do: URI.parse(base_url(realm))
   end
 
   @doc "The OAuth provider's `issuer`: the realm's URL."

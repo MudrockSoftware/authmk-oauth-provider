@@ -17,7 +17,7 @@ defmodule AuthmkOAuthProviderWeb.LoginController do
   use AuthmkOAuthProviderWeb, :controller
 
   alias Authmk.Plugins.OAuthProvider
-  alias AuthmkOAuthProvider.Auth
+  alias AuthmkOAuthProvider.{Admins, Auth, Realms}
   alias AuthmkOAuthProvider.Realms.{Profile, Realm, Sessions}
 
   plug Authmk.Plug.FetchSession, auth: AuthmkOAuthProvider.Auth
@@ -35,6 +35,7 @@ defmodule AuthmkOAuthProviderWeb.LoginController do
     realm = conn.assigns.realm
     oauth_query = string(params["oauth_query"])
     method = if params["method"] == "username", do: "username", else: "email"
+    signed_in = if is_nil(oauth_query), do: signed_in_user(conn, realm)
 
     render(conn, :new,
       page_title: gettext("Sign in"),
@@ -46,7 +47,8 @@ defmodule AuthmkOAuthProviderWeb.LoginController do
       notice: notice(params),
       settings: conn.assigns.login_settings,
       remember_me: realm.remember_me,
-      signed_in_user: if(is_nil(oauth_query), do: signed_in_user(conn, realm)),
+      signed_in_user: signed_in,
+      admin_console: realm.name == Realms.master() and Admins.admin?(signed_in),
       redirect_to: continue_path(realm, oauth_query),
       two_factor_to: page_path(realm, "/login/two-factor", oauth_query: oauth_query),
       error_to: page_path(realm, "/login", oauth_query: oauth_query, method: method)

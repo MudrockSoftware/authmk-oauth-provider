@@ -10,19 +10,28 @@ defmodule AuthmkOAuthProvider.Realms.Members do
 
   alias Authmk.Plugins.Organization
   alias Authmk.Store
-  alias AuthmkOAuthProvider.{Auth, Realms}
+  alias AuthmkOAuthProvider.{Auth, Groups, Realms, Roles}
   alias AuthmkOAuthProvider.Realms.{Profile, Realm}
 
-  @doc "Adds a user to a realm, with an organization `role` (`\"member\"` by default)."
+  @doc """
+  Adds a user to a realm, with an organization `role` (`"member"` by
+  default), and to the realm's default groups.
+  """
   @spec add(Realm.t(), String.t(), String.t()) :: {:ok, struct()} | {:error, Authmk.Error.t()}
-  def add(%Realm{id: realm_id}, user_id, role \\ "member"),
-    do: Organization.add_member(Auth, realm_id, user_id, role)
+  def add(%Realm{id: realm_id} = realm, user_id, role \\ "member") do
+    with {:ok, member} <- Organization.add_member(Auth, realm_id, user_id, role) do
+      :ok = Groups.join_defaults(realm, user_id)
+      {:ok, member}
+    end
+  end
 
-  @doc "Takes a user out of a realm, with their profile values there."
+  @doc "Takes a user out of a realm, with their profile values, roles, and groups there."
   @spec remove(Realm.t(), String.t()) :: {:ok, struct()} | {:error, Authmk.Error.t()}
   def remove(%Realm{id: realm_id} = realm, user_id) do
     with {:ok, member} <- Organization.remove_member(Auth, realm_id, user_id) do
       :ok = Profile.delete_values(realm, user_id)
+      :ok = Roles.remove_user(realm, user_id)
+      :ok = Groups.remove_user(realm, user_id)
       {:ok, member}
     end
   end

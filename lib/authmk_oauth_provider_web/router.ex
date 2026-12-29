@@ -42,6 +42,9 @@ defmodule AuthmkOAuthProviderWeb.Router do
     get "/reset-password", LoginController, :reset_password
 
     # The signed-in member's own two-factor authentication.
+    get "/account", AccountController, :show
+    post "/account/sessions/end", AccountController, :end_session
+    post "/account/apps/revoke", AccountController, :revoke_app
     get "/account/two-factor", AccountController, :two_factor
     post "/account/two-factor", AccountController, :enable_two_factor
     post "/account/two-factor/confirm", AccountController, :confirm_two_factor
@@ -63,6 +66,31 @@ defmodule AuthmkOAuthProviderWeb.Router do
   end
 
   # Discovery where RFC 8414 puts it for an issuer with a path.
+  # The admin console: admins of the master realm, signed in through it
+  # (AuthmkOAuthProviderWeb.AdminAuth).
+  scope "/admin", AuthmkOAuthProviderWeb.Admin do
+    pipe_through :browser
+
+    live_session :admin,
+      session: {Authmk.LiveView, :session, [AuthmkOAuthProvider.Auth]},
+      on_mount: [
+        {AuthmkOAuthProviderWeb.AdminAuth, :repo},
+        {Authmk.LiveView, {:current_user, AuthmkOAuthProvider.Auth}},
+        {AuthmkOAuthProviderWeb.AdminAuth, :require_admin},
+        {AuthmkOAuthProviderWeb.Admin.Console, :realm}
+      ] do
+      live "/", RealmsLive
+      live "/realms/:realm", RealmLive
+      live "/realms/:realm/users", UsersLive
+      live "/realms/:realm/users/:id", UserLive
+      live "/realms/:realm/groups", GroupsLive
+      live "/realms/:realm/roles", RolesLive
+      live "/realms/:realm/clients", ClientsLive
+      live "/realms/:realm/clients/:client_id", ClientLive
+      live "/realms/:realm/sessions", SessionsLive
+    end
+  end
+
   scope "/.well-known/:document/realms/:realm", AuthmkOAuthProviderWeb.Plugs do
     pipe_through :realm
 

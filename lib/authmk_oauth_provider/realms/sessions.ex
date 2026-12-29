@@ -17,8 +17,8 @@ defmodule AuthmkOAuthProvider.Realms.Sessions do
 
   import Ecto.Query
 
+  alias AuthmkOAuthProvider.{LoginAlerts, Realms, Repo}
   alias AuthmkOAuthProvider.Realms.{Realm, RealmSession}
-  alias AuthmkOAuthProvider.Repo
 
   @doc """
   Records a sign-in through `realm` on the new authmk `session`. Realm
@@ -144,6 +144,33 @@ defmodule AuthmkOAuthProvider.Realms.Sessions do
     )
 
     :ok
+  end
+
+  @doc """
+  Where realm sessions are: the browser and system (from fixed lists, never
+  the User-Agent's own text) and IP address of their authmk sessions, by
+  realm session id.
+  """
+  @spec devices([RealmSession.t()]) :: %{
+          String.t() => %{browser: String.t(), ip_address: String.t() | nil}
+        }
+  def devices([]), do: %{}
+
+  def devices(realm_sessions) do
+    ids = Enum.map(realm_sessions, & &1.session_id)
+    sessions = Authmk.Store.module(Realms.ctx(), :session)
+
+    found =
+      from(s in sessions, where: s.id in ^ids, select: {s.id, s.user_agent, s.ip_address})
+      |> Repo.all()
+      |> Map.new(fn {id, agent, ip} ->
+        {id, %{browser: LoginAlerts.describe_browser(agent), ip_address: ip}}
+      end)
+
+    Map.new(
+      realm_sessions,
+      &{&1.id, Map.get(found, &1.session_id, %{browser: "-", ip_address: nil})}
+    )
   end
 
   @doc "Ends every session of a user in the realm."

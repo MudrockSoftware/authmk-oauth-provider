@@ -197,8 +197,8 @@ Each phase has a "Definition of Done". A phase is not finished until its tests p
 
 ### Phase 4 — Roles, Groups, Client Scopes, Mappers
 
-- [ ] Realm roles and client roles, composite roles, default roles for new users (A13)
-- [ ] Groups: hierarchy, attributes, role mappings inherited by members, default groups
+- [x] Realm roles and client roles, composite roles, default roles for new users (A13). Done here meanwhile (`AuthmkOAuthProvider.Roles`, tables `roles`, `role_composites`, `user_roles`): a member's roles go in access tokens as `realm_access` and `resource_access` with the `roles` scope (`Claims`)
+- [ ] Groups: hierarchy, attributes, role mappings inherited by members, default groups (done except attributes: `AuthmkOAuthProvider.Groups`, tables `groups`, `group_members`, `group_roles`; members hold the roles of their groups and the groups above; new members join default groups)
 - [ ] Client scopes as records: default and optional per client, consent text, include in token scope (A14)
 - [ ] Protocol mappers: user attribute, user property, hardcoded claim, hardcoded role, role name mapper, realm and client role mappers, group membership, audience, audience resolve, full name, address, pairwise subject, allowed web origins, session note
 - [ ] Mappers chosen per token type (ID token, access token, userinfo, introspection)
@@ -210,7 +210,7 @@ Each phase has a "Definition of Done". A phase is not finished until its tests p
 ### Phase 5 — Admin Console and Admin API
 
 - [ ] Admin REST API under `/admin/realms/...` for every object above, authenticated by access tokens from the `master` realm or a realm's own admins; OpenAPI document
-- [ ] Admin console (Phoenix LiveView): realms, realm settings, users (credentials, sessions, role and group mappings, required actions, impersonation), clients (credentials, scopes, mappers, roles, service accounts, sessions), client scopes, roles, groups, sessions, keys, events, email settings, branding, localisation
+- [ ] Admin console (Phoenix LiveView): realms, realm settings, users (credentials, sessions, role and group mappings, required actions, impersonation), clients (credentials, scopes, mappers, roles, service accounts, sessions), client scopes, roles, groups, sessions, keys, events, email settings, branding, localisation (started: `/admin`, for owners and admins of the master realm signed in through it (`Admins`, `AdminAuth`): realms (create, settings, sessions and sign-in options, delete), users (search, add with or without a password, enable/disable, sign out, remove, roles, groups, sessions), groups, realm roles with composites, clients (create, settings, roles, new secret, delete), realm sessions. Still to do: required actions, impersonation, scopes, mappers, service accounts, keys, events, email, branding, localisation, password and brute-force policies)
 - [ ] Fine-grained admin permissions: realm admin, user manager, client manager, viewer roles; per-realm admins who cannot see other realms
 - [ ] Admin events: every change recorded with who, what, when, and the representation diff
 - [ ] Impersonation with an audit trail
@@ -220,10 +220,10 @@ Each phase has a "Definition of Done". A phase is not finished until its tests p
 
 ### Phase 6 — Account Console
 
-- [ ] Personal info (driven by the user profile), email change with verification
-- [ ] Signing in: password, passkeys, TOTP, recovery codes; add and remove credentials
-- [ ] Device activity: sessions with device, IP, and location; sign out of one or all
-- [ ] Applications: granted consents and offline access, revoke
+- [ ] Personal info (driven by the user profile), email change with verification (started: `/realms/{realm}/account` changes the name; profile attributes and email change still to do)
+- [x] Signing in: password, passkeys, TOTP, recovery codes; add and remove credentials (account page: change password with sign-out elsewhere; two-factor and passkey pages)
+- [ ] Device activity: sessions with device, IP, and location; sign out of one or all (started: the realm's sessions with sign-in time, sign out of one, or of all others with a password change; device, IP, and location still to do)
+- [x] Applications: granted consents and offline access, revoke (account page: apps with their scopes; removing access also ends their tokens, offline ones included)
 - [ ] Linked accounts: brokered identities, link and unlink (after Phase 7)
 - [ ] Delete account (when the realm allows it)
 

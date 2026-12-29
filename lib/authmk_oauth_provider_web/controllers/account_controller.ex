@@ -1,6 +1,7 @@
 defmodule AuthmkOAuthProviderWeb.AccountController do
   @moduledoc """
-  A realm member's own two-factor authentication (turning it on with an
+  A realm member's account pages: their details, password, sessions, and
+  apps (`show`), and their own two-factor authentication (turning it on with an
   authenticator app, new backup codes, and turning it off) and passkeys. Server-rendered
   forms, so they work without JavaScript, like the sign-in pages.
 
@@ -17,7 +18,7 @@ defmodule AuthmkOAuthProviderWeb.AccountController do
 
   use AuthmkOAuthProviderWeb, :controller
 
-  alias AuthmkOAuthProvider.Auth
+  alias AuthmkOAuthProvider.{Auth, Consents}
   alias AuthmkOAuthProvider.Realms.Sessions
 
   plug Authmk.Plug.FetchSession, auth: AuthmkOAuthProvider.Auth
@@ -25,6 +26,47 @@ defmodule AuthmkOAuthProviderWeb.AccountController do
   plug AuthmkOAuthProviderWeb.Plugs.RealmPage
   plug AuthmkOAuthProviderWeb.Plugs.Locale
   plug :require_realm_session
+
+  @doc """
+  GET /realms/:realm/account: the member's account: their name, password,
+  sign-in security, sessions in the realm, and the apps they let in.
+  The name and password forms post straight to authmk.
+  """
+  def show(conn, params) do
+    realm = conn.assigns.realm
+    user = conn.assigns.current_user
+
+    sessions = Sessions.list(realm, user_id: user.id)
+
+    render(conn, :show,
+      page_title: gettext("Your account"),
+      user: user,
+      sessions: sessions,
+      devices: Sessions.devices(sessions),
+      current_session_id: conn.assigns.current_session.id,
+      apps: Consents.list(realm, user.id),
+      notice: account_notice(params),
+      error: error_message(params["error"]),
+      page_path: account_path(conn)
+    )
+  end
+
+  @doc "POST /realms/:realm/account/sessions/end: ends one of the member's sessions in the realm."
+  def end_session(conn, %{"session_id" => id}) do
+    realm = conn.assigns.realm
+    user = conn.assigns.current_user
+
+    if Enum.any?(Sessions.list(realm, user_id: user.id), &(&1.id == id)),
+      do: :ok = Sessions.revoke(realm, id)
+
+    redirect(conn, to: account_path(conn, session_ended: true))
+  end
+
+  @doc "POST /realms/:realm/account/apps/revoke: takes back the member's consent to an app."
+  def revoke_app(conn, %{"client_id" => client_id}) when is_binary(client_id) do
+    :ok = Consents.revoke(conn.assigns.realm, conn.assigns.current_user.id, client_id)
+    redirect(conn, to: account_path(conn, app_revoked: true))
+  end
 
   @doc "GET /realms/:realm/account/two-factor: whether 2FA is on, and the forms to change it."
   def two_factor(conn, params) do
@@ -151,6 +193,20 @@ defmodule AuthmkOAuthProviderWeb.AccountController do
     end
   end
 
+  defp account_path(conn, query \\ []) do
+    base = "/realms/#{conn.assigns.realm.name}/account"
+    if query == [], do: base, else: base <> "?" <> URI.encode_query(query)
+  end
+
+  defp account_notice(%{"saved" => "true"}), do: gettext("Your details are saved.")
+  defp account_notice(%{"password_changed" => "true"}), do: gettext("Your password is changed.")
+  defp account_notice(%{"session_ended" => "true"}), do: gettext("That session is signed out.")
+
+  defp account_notice(%{"app_revoked" => "true"}),
+    do: gettext("That app no longer has access. It will ask again next time.")
+
+  defp account_notice(_params), do: nil
+
   defp page_path(conn, query \\ []) do
     base = "/realms/#{conn.assigns.realm.name}/account/two-factor"
     if query == [], do: base, else: base <> "?" <> URI.encode_query(query)
@@ -197,6 +253,19 @@ defmodule AuthmkOAuthProviderWeb.AccountController do
     do: gettext("Two-factor authentication isn't set up. Set it up first.")
 
   defp error_message("passkey_not_found"), do: gettext("That passkey isn't on your account.")
+
+  defp error_message("password_too_short"), do: gettext("That password is too short.")
+  defp error_message("password_too_long"), do: gettext("That password is too long.")
+
+  defp error_message("password_recently_used"),
+    do: gettext("Choose a password you haven't used recently.")
+
+  defp error_message(code)
+       when code in ~w(password_too_weak password_is_username password_is_email),
+       do:
+         gettext(
+           "That password doesn't meet this realm's rules. Try a longer, less guessable one."
+         )
 
   defp error_message(code) when is_binary(code) do
     Authmk.Error.message_for(code) || gettext("Something went wrong. Please try again.")

@@ -1,0 +1,147 @@
+<Layouts.auth
+  flash={@flash}
+  realm_name={@realm_name}
+  locale_links={@locale_links}
+  branding={@branding}
+>
+  <div class="space-y-1">
+    <h1 class="text-2xl font-semibold">{gettext("Your account")}</h1>
+    <p class="text-sm text-base-content/70">{@user.email}</p>
+  </div>
+
+  <.alert :if={@notice} kind={:info} id="account-notice">{@notice}</.alert>
+  <.alert :if={@error} kind={:error} id="account-error">{@error}</.alert>
+
+  <section class="space-y-3" aria-labelledby="details-heading">
+    <h2 id="details-heading" class="text-lg font-semibold">{gettext("Details")}</h2>
+    <form id="details-form" method="post" action={@auth_path <> "/update-user"}>
+      <input type="hidden" name="authmk_redirect" value={@page_path <> "?saved=true"} />
+      <input type="hidden" name="authmk_error_redirect" value={@page_path} />
+      <.input
+        id="details-name"
+        name="name"
+        type="text"
+        value={@user.name}
+        label={gettext("Name")}
+        autocomplete="name"
+      />
+      <.button variant="outline" type="submit">{gettext("Save")}</.button>
+    </form>
+  </section>
+
+  <section class="space-y-3" aria-labelledby="password-heading">
+    <h2 id="password-heading" class="text-lg font-semibold">{gettext("Password")}</h2>
+    <form id="password-form" method="post" action={@auth_path <> "/change-password"}>
+      <input type="hidden" name="authmk_redirect" value={@page_path <> "?password_changed=true"} />
+      <input type="hidden" name="authmk_error_redirect" value={@page_path} />
+      <.input
+        id="password-current"
+        name="current_password"
+        type="password"
+        value=""
+        label={gettext("Current password")}
+        autocomplete="current-password"
+        required
+      />
+      <.input
+        id="password-new"
+        name="new_password"
+        type="password"
+        value=""
+        label={gettext("New password")}
+        autocomplete="new-password"
+        required
+      />
+      <.input
+        id="password-revoke-others"
+        name="revoke_other_sessions"
+        type="checkbox"
+        value={true}
+        label={gettext("Sign out everywhere else")}
+      />
+      <.button variant="outline" type="submit">{gettext("Change password")}</.button>
+    </form>
+  </section>
+
+  <section class="space-y-3" aria-labelledby="security-heading">
+    <h2 id="security-heading" class="text-lg font-semibold">{gettext("Signing in")}</h2>
+    <div class="flex flex-wrap gap-2">
+      <.button id="account-two-factor-link" variant="outline" href={@page_path <> "/two-factor"}>
+        <.icon name="lucide-shield-check" class="size-4" />
+        {gettext("Two-factor authentication")}
+      </.button>
+      <.button
+        :if={@login_settings.passkeys}
+        id="account-passkeys-link"
+        variant="outline"
+        href={@page_path <> "/passkeys"}
+      >
+        <.icon name="lucide-key-round" class="size-4" />
+        {gettext("Passkeys")}
+      </.button>
+    </div>
+  </section>
+
+  <section class="space-y-3" aria-labelledby="sessions-heading">
+    <h2 id="sessions-heading" class="text-lg font-semibold">
+      {gettext("Where you're signed in")}
+    </h2>
+    <ul id="account-sessions" class="space-y-2">
+      <li
+        :for={session <- @sessions}
+        id={"account-session-#{session.id}"}
+        class="flex items-center justify-between gap-2 rounded-box border border-base-300 p-3"
+      >
+        <div class="text-sm">
+          <p class="font-medium">
+            {@devices[session.id].browser}
+            <span :if={@devices[session.id].ip_address} class="font-normal text-base-content/70">
+              · {@devices[session.id].ip_address}
+            </span>
+          </p>
+          <p>
+            {gettext("Signed in %{date}",
+              date: Calendar.strftime(session.authenticated_at, "%Y-%m-%d %H:%M UTC")
+            )}
+          </p>
+          <p :if={session.session_id == @current_session_id} class="text-base-content/70">
+            {gettext("This browser")}
+          </p>
+        </div>
+        <form
+          :if={session.session_id != @current_session_id}
+          method="post"
+          action={@page_path <> "/sessions/end"}
+        >
+          <input type="hidden" name="_csrf_token" value={Phoenix.Controller.get_csrf_token()} />
+          <input type="hidden" name="session_id" value={session.id} />
+          <.button size="sm" variant="ghost" type="submit">{gettext("Sign out")}</.button>
+        </form>
+      </li>
+    </ul>
+  </section>
+
+  <section class="space-y-3" aria-labelledby="apps-heading">
+    <h2 id="apps-heading" class="text-lg font-semibold">{gettext("Apps you let in")}</h2>
+    <p :if={@apps == []} id="account-apps-empty" class="text-sm text-base-content/70">
+      {gettext("No apps have asked for access yet.")}
+    </p>
+    <ul :if={@apps != []} id="account-apps" class="space-y-2">
+      <li
+        :for={app <- @apps}
+        id={"account-app-#{app.client_id}"}
+        class="flex items-center justify-between gap-2 rounded-box border border-base-300 p-3"
+      >
+        <div class="min-w-0 text-sm">
+          <p class="font-medium break-words">{app.client_name || app.client_id}</p>
+          <p class="text-base-content/70">{Enum.join(app.scopes, ", ")}</p>
+        </div>
+        <form method="post" action={@page_path <> "/apps/revoke"}>
+          <input type="hidden" name="_csrf_token" value={Phoenix.Controller.get_csrf_token()} />
+          <input type="hidden" name="client_id" value={app.client_id} />
+          <.button size="sm" variant="ghost" type="submit">{gettext("Remove access")}</.button>
+        </form>
+      </li>
+    </ul>
+  </section>
+</Layouts.auth>

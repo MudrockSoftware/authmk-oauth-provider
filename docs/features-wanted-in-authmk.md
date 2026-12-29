@@ -36,12 +36,14 @@ Items marked **Done in authmk 1.3.0** are kept here until we use them: **used** 
 
 ## Phase 4: roles, groups, client scopes, mappers
 
-- A13 (groups as a core model; client and composite roles), A14 (client scopes as records, default scopes granted unasked), A25 (claims per token type: ID token, access token, userinfo).
+- A13 (groups as a core model; client and composite roles). Meanwhile: built here (`AuthmkOAuthProvider.Roles` and `Groups`, our own tables), and put in tokens through `access_token_claims`. When authmk has groups (shared with SCIM, Phase 12), ours should move onto them. A14 (client scopes as records, default scopes granted unasked), A25 (claims per token type: ID token, access token, userinfo).
 - **Claims in introspection responses.** Mappers can be set for introspection, but there is no hook for what an introspection response adds beyond the token's own claims. (To confirm when Phase 4 starts.)
 
 ## Phase 5: admin console and API
 
-- A26 (creating users from server code): done in authmk 1.3.0 (not used yet) as `Authmk.Import.user/2`, which also takes an id and a password hash.
+- A26 (creating users from server code): done in authmk 1.3.0 as `Authmk.Import.user/2`, which also takes an id and a password hash. Used: the admin console adds users with it (`AuthmkOAuthProvider.Users.add/2`).
+- **Listing an organization's members with their users.** `Organization` has no paged list of members joined to their user rows, with a search over email, name, and username. Meanwhile: `AuthmkOAuthProvider.Users.list/2` queries authmk's `users` and `members` tables itself (at most 100 rows, no paging).
+- **Short client IDs from server code** (part of A21): `create_client/3` refuses a `client_id` under 8 characters, so `grafana` or `crm` can't be kept, as existing deployments use. Meanwhile: the console asks for 8 or more characters.
 - **Tenant-scoped administration.** `Admin`'s roles, user management, and impersonation are server-wide (`user.role`). Realm admins must only reach their realm's members, and impersonation must stay inside the realm. Meanwhile: nothing (no admin API yet); we expect to keep realm admin rights in our own tables and call `Admin` only from server code.
 - **Done in authmk 1.3.0: audit events per tenant.** `AuditLog`'s `tenants: true` keeps the request's tenant in a new `tenant` column, and lists one tenant's events (`list_events/2` and `log/3` take `tenant:`). Needs our migration of authmk's tables for the new column. Not used yet (Phase 5: turn on `AuditLog` with `tenants: true`, and migrate its table).
 
@@ -49,6 +51,7 @@ Items marked **Done in authmk 1.3.0** are kept here until we use them: **used** 
 
 - **Done in authmk 1.3.0: consents as an API.** `GET /oauth2/get-consents` and `POST /oauth2/revoke-consent`, and `OAuthProvider.list_consents/3` and `revoke_consent/4` (`tenant:`); revoking also ends the client's tokens for the user. Used: `AuthmkOAuthProvider.Consents` calls `list_consents/3` and `revoke_consent/4`.
 - Offline access to list and revoke (A17); linked accounts (A15).
+- **Changing a user's name only within the rules of a realm's profile.** `update-user` takes any of the user's input fields; we gate it on a live realm session, but the realm's user profile (required, read-only, validated attributes) isn't checked there. A hook to validate `update_user` input per tenant, or an `input` filter function, would let the account page edit profile attributes. Meanwhile: the account page edits only the name.
 
 ## Phase 7: identity brokering
 

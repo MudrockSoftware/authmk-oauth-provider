@@ -16,14 +16,16 @@ defmodule AuthmkOAuthProvider.Claims do
   JWT access tokens (`access_token_claims/1`): `typ` (`Bearer`), the same
   user claims, `preferred_username` `service-account-{client_id}` for
   client credentials tokens, and `allowed-origins` (the client's web
-  origins) with the `web-origins` scope. `realm_access` and
-  `resource_access` come with roles (Phase 4).
+  origins) with the `web-origins` scope, and with the `roles` scope the
+  roles the user holds in the realm (`AuthmkOAuthProvider.Roles.effective/2`):
+  `realm_access` (`{"roles": [...]}`) and `resource_access` (the same, by
+  client id). Empty ones are left out.
 
   The realm is the client's (`reference_id`). Claims an attribute doesn't
   have are left out.
   """
 
-  alias AuthmkOAuthProvider.{Clients, Realms}
+  alias AuthmkOAuthProvider.{Clients, Realms, Roles}
   alias AuthmkOAuthProvider.Realms.{Profile, Realm}
 
   @profile ~w(given_name family_name middle_name nickname website gender birthdate zoneinfo
@@ -59,7 +61,24 @@ defmodule AuthmkOAuthProvider.Claims do
     %{"typ" => "Bearer"}
     |> Map.merge(subject_claims(realm, user, client, scopes))
     |> Map.merge(origins(client, scopes))
+    |> Map.merge(roles(realm, user, scopes))
   end
+
+  defp roles(%Realm{} = realm, %{id: user_id}, scopes) do
+    if "roles" in scopes do
+      %{realm: realm_roles, clients: clients} = Roles.effective(realm, user_id)
+
+      %{}
+      |> merge_if(realm_roles != [], fn -> %{"realm_access" => %{"roles" => realm_roles}} end)
+      |> merge_if(clients != %{}, fn ->
+        %{"resource_access" => Map.new(clients, fn {id, names} -> {id, %{"roles" => names}} end)}
+      end)
+    else
+      %{}
+    end
+  end
+
+  defp roles(_realm, _user, _scopes), do: %{}
 
   defp subject_claims(nil, _user, _client, _scopes), do: %{}
 

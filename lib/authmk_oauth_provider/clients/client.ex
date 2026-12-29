@@ -64,7 +64,7 @@ defmodule AuthmkOAuthProvider.Clients.Client do
       redirect_uris: list(record.redirect_uris),
       post_logout_redirect_uris: list(record.post_logout_redirect_uris),
       scopes: list(record.scopes),
-      web_origins: settings.web_origins,
+      web_origins: settings.web_origins || [],
       standard_flow: settings.standard_flow,
       service_accounts: settings.service_accounts,
       settings: settings,

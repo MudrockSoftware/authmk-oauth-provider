@@ -14,6 +14,14 @@
         )}
       </p>
     </div>
+    <.button id="account-page" variant="outline" href={"/realms/#{@realm.name}/account"} wide>
+      <.icon name="lucide-circle-user" class="size-4" />
+      {gettext("Your account")}
+    </.button>
+    <.button :if={@admin_console} id="admin-console" variant="primary" href="/admin" wide>
+      <.icon name="lucide-layout-dashboard" class="size-4" />
+      {gettext("Admin console")}
+    </.button>
     <.button
       :if={@settings.passkeys}
       id="account-passkeys"

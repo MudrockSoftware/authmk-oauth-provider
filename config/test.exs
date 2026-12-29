@@ -46,3 +46,6 @@ config :authmk_oauth_provider, AuthmkOAuthProvider.Auth,
   advanced: [http_options: [plug: {Req.Test, AuthmkOAuthProvider.Auth}]]
 
 config :argon2_elixir, t_cost: 1, m_cost: 8
+
+# LiveViews under test use their test's database (Repo.inherit_dynamic_repo/0).
+config :authmk_oauth_provider, inherit_dynamic_repo: true

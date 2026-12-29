@@ -44,7 +44,13 @@ defmodule AuthmkOAuthProvider.Repo do
     {20_261_208_000_006, AuthmkOAuthProvider.Repo.Migrations.AddAuthmkTwoFactor},
     {20_261_220_000_001, AuthmkOAuthProvider.Repo.Migrations.AddRealmSignInOptions},
     {20_261_220_000_002, AuthmkOAuthProvider.Repo.Migrations.AddAuthmkPasskeys},
-    {20_261_220_000_003, AuthmkOAuthProvider.Repo.Migrations.CreateKnownBrowsers}
+    {20_261_220_000_003, AuthmkOAuthProvider.Repo.Migrations.CreateKnownBrowsers},
+    {20_261_229_000_001, AuthmkOAuthProvider.Repo.Migrations.CreateRoles},
+    {20_261_229_000_002, AuthmkOAuthProvider.Repo.Migrations.CreateRoleComposites},
+    {20_261_229_000_003, AuthmkOAuthProvider.Repo.Migrations.CreateGroups},
+    {20_261_229_000_004, AuthmkOAuthProvider.Repo.Migrations.CreateGroupMembers},
+    {20_261_229_000_005, AuthmkOAuthProvider.Repo.Migrations.CreateUserRoles},
+    {20_261_229_000_006, AuthmkOAuthProvider.Repo.Migrations.CreateGroupRoles}
   ]
 
   @doc "The migrations, in order, as `{version, module}`."
@@ -143,6 +149,31 @@ defmodule AuthmkOAuthProvider.Repo do
   @doc "Selects the repo (a name or pid) the calling process uses."
   @spec put_dynamic_repo(GenServer.server()) :: GenServer.server()
   def put_dynamic_repo(repo), do: current().put_dynamic_repo(repo)
+
+  @doc """
+  Tests only (`config :authmk_oauth_provider, inherit_dynamic_repo: true`):
+  selects the repo of the process that started this one (`$callers`), for
+  processes tests start indirectly, like LiveViews. Does nothing otherwise.
+  """
+  @spec inherit_dynamic_repo() :: :ok
+  def inherit_dynamic_repo do
+    with true <- Application.get_env(:authmk_oauth_provider, :inherit_dynamic_repo, false),
+         repo when not is_nil(repo) <-
+           Enum.find_value(Process.get(:"$callers", []), &callers_repo/1) do
+      _previous = put_dynamic_repo(repo)
+    end
+
+    :ok
+  end
+
+  defp callers_repo(caller) do
+    key = {current(), :dynamic_repo}
+
+    with {:dictionary, dictionary} <- Process.info(caller, :dictionary),
+         {^key, repo} <- List.keyfind(dictionary, key, 0),
+         do: repo,
+         else: (_none -> nil)
+  end
 
   # The repo functions application code uses, forwarded to the running
   # repo module.

@@ -101,6 +101,10 @@ defmodule AuthmkOAuthProvider.Realms.Policy do
 
   @passkey_sign_in [:passkey_authenticate_options, :passkey_verify_authentication]
 
+  # The account page's own changes: only with a live sign-in through the
+  # realm. (`change_password` also passes the realm's password policy.)
+  @account_settings [:update_user]
+
   # The OAuth endpoints that act for the signed-in user.
   @oauth_sign_in [:oauth2_authorize]
   @oauth_continue [:oauth2_continue, :oauth2_consent]
@@ -181,6 +185,10 @@ defmodule AuthmkOAuthProvider.Realms.Policy do
     else
       _off -> {:halt, Error.new(:feature_disabled)}
     end
+  end
+
+  def before_endpoint(endpoint, %Context{} = ctx) when endpoint in @account_settings do
+    if live_realm_session?(ctx), do: {:cont, ctx}, else: {:halt, Error.new(:unauthorized)}
   end
 
   def before_endpoint(endpoint, %Context{} = ctx) when endpoint in @two_factor_settings do

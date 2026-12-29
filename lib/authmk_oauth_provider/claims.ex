@@ -21,11 +21,14 @@ defmodule AuthmkOAuthProvider.Claims do
   `realm_access` (`{"roles": [...]}`) and `resource_access` (the same, by
   client id). Empty ones are left out.
 
+  The realm's claim mappers then add theirs (`AuthmkOAuthProvider.Mappers`),
+  and win over the claims above.
+
   The realm is the client's (`reference_id`). Claims an attribute doesn't
   have are left out.
   """
 
-  alias AuthmkOAuthProvider.{Clients, Realms, Roles}
+  alias AuthmkOAuthProvider.{Clients, Mappers, Realms, Roles}
   alias AuthmkOAuthProvider.Realms.{Profile, Realm}
 
   @profile ~w(given_name family_name middle_name nickname website gender birthdate zoneinfo
@@ -48,8 +51,13 @@ defmodule AuthmkOAuthProvider.Claims do
   @spec claims(%{user: map(), client: map(), scopes: [String.t()]}) :: map()
   def claims(%{user: user, client: client, scopes: scopes}) do
     case realm(client) do
-      nil -> %{}
-      realm -> user_claims(realm, user, scopes)
+      nil ->
+        %{}
+
+      realm ->
+        realm
+        |> user_claims(user, scopes)
+        |> Mappers.merge(Mappers.claims(realm, client, user, scopes, :id_token))
     end
   end
 
@@ -62,7 +70,13 @@ defmodule AuthmkOAuthProvider.Claims do
     |> Map.merge(subject_claims(realm, user, client, scopes))
     |> Map.merge(origins(client, scopes))
     |> Map.merge(roles(realm, user, scopes))
+    |> Mappers.merge(mapped(realm, client, user, scopes))
   end
+
+  defp mapped(nil, _client, _user, _scopes), do: %{}
+
+  defp mapped(realm, client, user, scopes),
+    do: Mappers.claims(realm, client, user, scopes, :access_token)
 
   defp roles(%Realm{} = realm, %{id: user_id}, scopes) do
     if "roles" in scopes do

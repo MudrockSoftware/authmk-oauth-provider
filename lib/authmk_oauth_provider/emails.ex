@@ -33,6 +33,7 @@ defmodule AuthmkOAuthProvider.Emails do
           :verification
           | :reset_password
           | :change_email
+          | :change_email_confirmation
           | :delete_account
           | :magic_link
           | :email_code
@@ -75,6 +76,10 @@ defmodule AuthmkOAuthProvider.Emails do
       case kind do
         :email_code ->
           EmailTemplates.render_code(kind, data.otp, name, branding, locale)
+
+        :change_email_confirmation ->
+          details = [new_email: data.new_email]
+          EmailTemplates.render(kind, data.url, name, branding, locale, details)
 
         _link ->
           EmailTemplates.render(kind, data.url, name, branding, locale, data[:details] || [])

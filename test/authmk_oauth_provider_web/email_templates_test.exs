@@ -5,7 +5,14 @@ defmodule AuthmkOAuthProviderWeb.EmailTemplatesTest do
   alias AuthmkOAuthProviderWeb.EmailTemplates
 
   @url "https://id.test/auth/verify-email?token=abc&callback_url=%2F"
-  @kinds [:verification, :reset_password, :change_email, :delete_account, :magic_link]
+  @kinds [
+    :verification,
+    :reset_password,
+    :change_email,
+    :change_email_confirmation,
+    :delete_account,
+    :magic_link
+  ]
 
   test "every email in every language has a subject, both parts, and the link" do
     for kind <- @kinds, locale <- AuthmkOAuthProvider.Locales.available() do

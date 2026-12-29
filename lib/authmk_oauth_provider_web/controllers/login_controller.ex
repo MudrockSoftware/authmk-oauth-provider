@@ -365,6 +365,9 @@ defmodule AuthmkOAuthProviderWeb.LoginController do
   defp notice(%{"reset" => "true"}),
     do: gettext("Your password is changed. Sign in with your new password.")
 
+  defp notice(%{"left" => "true"}),
+    do: gettext("You have left this realm. Your account stays, with any other realms you're in.")
+
   defp notice(_params), do: nil
 
   defp error_message(nil), do: nil

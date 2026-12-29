@@ -19,7 +19,7 @@ defmodule AuthmkOAuthProviderWeb.AccountController do
   use AuthmkOAuthProviderWeb, :controller
 
   alias AuthmkOAuthProvider.{Auth, Consents}
-  alias AuthmkOAuthProvider.Realms.Sessions
+  alias AuthmkOAuthProvider.Realms.{Members, Profile, Sessions}
 
   plug Authmk.Plug.FetchSession, auth: AuthmkOAuthProvider.Auth
   plug :put_layout, false
@@ -30,26 +30,112 @@ defmodule AuthmkOAuthProviderWeb.AccountController do
   @doc """
   GET /realms/:realm/account: the member's account: their name, password,
   sign-in security, sessions in the realm, and the apps they let in.
-  The name and password forms post straight to authmk.
+  The name and password forms post straight to authmk; the realm's profile
+  attributes come here (`update_profile/2`).
   """
   def show(conn, params) do
-    realm = conn.assigns.realm
-    user = conn.assigns.current_user
-
-    sessions = Sessions.list(realm, user_id: user.id)
-
-    render(conn, :show,
-      page_title: gettext("Your account"),
-      user: user,
-      sessions: sessions,
-      devices: Sessions.devices(sessions),
-      current_session_id: conn.assigns.current_session.id,
-      apps: Consents.list(realm, user.id),
+    render_show(conn,
       notice: account_notice(params),
-      error: error_message(params["error"]),
-      page_path: account_path(conn)
+      error: error_message(params["error"])
     )
   end
+
+  @doc """
+  POST /realms/:realm/account/profile: the member's values of the realm's
+  profile attributes, those the account console may change. Multivalued
+  ones come one per line.
+  """
+  def update_profile(conn, params) do
+    realm = conn.assigns.realm
+    attributes = account_attributes(realm)
+    given = profile_params(attributes, params["attributes"])
+
+    case Profile.put(realm, conn.assigns.current_user.id, :account, given) do
+      {:ok, _values} ->
+        redirect(conn, to: account_path(conn, profile_saved: true))
+
+      {:error, errors} when is_map(errors) ->
+        conn
+        |> put_status(:unprocessable_entity)
+        |> render_show(
+          notice: nil,
+          error: gettext("Some of your profile isn't right. See below."),
+          profile_values:
+            Profile.values(realm, conn.assigns.current_user.id)
+            |> Map.merge(Map.new(given, fn {name, value} -> {name, List.wrap(value)} end)),
+          profile_errors: errors
+        )
+
+      # Removed from the realm meanwhile.
+      {:error, :not_member} ->
+        redirect(conn, to: "/realms/#{realm.name}/login")
+    end
+  end
+
+  @doc """
+  POST /realms/:realm/account/leave: the member leaves the realm, with
+  their profile values, roles, groups, sessions, and app access there. The
+  user stays, and stays in their other realms; deleting the user is for
+  admins. A realm's last owner can't leave.
+  """
+  def leave(conn, %{"confirm" => "true"}) do
+    realm = conn.assigns.realm
+    user = conn.assigns.current_user
+    apps = Consents.list(realm, user.id)
+
+    case Members.remove(realm, user.id) do
+      {:ok, _member} ->
+        Enum.each(apps, &(:ok = Consents.revoke(realm, user.id, &1.client_id)))
+        :ok = Sessions.revoke_user(realm, user.id)
+        redirect(conn, to: "/realms/#{realm.name}/login?left=true")
+
+      {:error, _error} ->
+        redirect(conn, to: account_path(conn, error: "cannot_leave"))
+    end
+  end
+
+  def leave(conn, _params), do: redirect(conn, to: account_path(conn, error: "confirm_leave"))
+
+  defp render_show(conn, assigns) do
+    realm = conn.assigns.realm
+    user = conn.assigns.current_user
+    sessions = Sessions.list(realm, user_id: user.id)
+
+    render(
+      conn,
+      :show,
+      [
+        page_title: gettext("Your account"),
+        user: user,
+        sessions: sessions,
+        devices: Sessions.devices(sessions),
+        current_session_id: conn.assigns.current_session.id,
+        apps: Consents.list(realm, user.id),
+        attributes: account_attributes(realm),
+        profile_values: Profile.values(realm, user.id),
+        profile_errors: %{},
+        page_path: account_path(conn)
+      ]
+      |> Keyword.merge(assigns)
+    )
+  end
+
+  defp account_attributes(realm),
+    do: Enum.reject(Profile.attributes(realm), &(&1.account == :hidden))
+
+  # Only the attributes the member may change; text areas split in lines.
+  defp profile_params(attributes, %{} = given) do
+    for %{account: permission} = attribute <- attributes,
+        permission in [:optional, :required],
+        value = given[attribute.name],
+        is_binary(value),
+        into: %{} do
+      value = if attribute.multivalued, do: String.split(value, ~r/\R/), else: value
+      {attribute.name, value}
+    end
+  end
+
+  defp profile_params(_attributes, _given), do: %{}
 
   @doc "POST /realms/:realm/account/sessions/end: ends one of the member's sessions in the realm."
   def end_session(conn, %{"session_id" => id}) do
@@ -199,6 +285,15 @@ defmodule AuthmkOAuthProviderWeb.AccountController do
   end
 
   defp account_notice(%{"saved" => "true"}), do: gettext("Your details are saved.")
+  defp account_notice(%{"profile_saved" => "true"}), do: gettext("Your profile is saved.")
+
+  defp account_notice(%{"email_change" => "sent"}),
+    do:
+      gettext(
+        "Check your email. If your address is verified, approve the change from it first; then confirm the new address from the link sent to it."
+      )
+
+  defp account_notice(%{"email_changed" => "true"}), do: gettext("Your email address is changed.")
   defp account_notice(%{"password_changed" => "true"}), do: gettext("Your password is changed.")
   defp account_notice(%{"session_ended" => "true"}), do: gettext("That session is signed out.")
 
@@ -251,6 +346,17 @@ defmodule AuthmkOAuthProviderWeb.AccountController do
 
   defp error_message("two_factor_not_enabled"),
     do: gettext("Two-factor authentication isn't set up. Set it up first.")
+
+  defp error_message("invalid_email"), do: gettext("That email address isn't valid.")
+
+  defp error_message("cannot_leave"),
+    do:
+      gettext(
+        "You can't leave this realm: you're its last owner. Make someone else an owner first."
+      )
+
+  defp error_message("confirm_leave"),
+    do: gettext("Tick the box to confirm that you want to leave this realm.")
 
   defp error_message("passkey_not_found"), do: gettext("That passkey isn't on your account.")
 

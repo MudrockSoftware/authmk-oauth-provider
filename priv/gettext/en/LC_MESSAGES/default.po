@@ -16,12 +16,13 @@ msgstr ""
 msgid "%{app} asks to sign you out of %{realm}."
 msgstr ""
 
+#: lib/authmk_oauth_provider_web/controllers/account_html.ex:112
 #: lib/authmk_oauth_provider_web/controllers/login_html.ex:30
 #, elixir-autogen, elixir-format
 msgid "%{label} (optional)"
 msgstr ""
 
-#: lib/authmk_oauth_provider_web/controllers/login_controller.ex:422
+#: lib/authmk_oauth_provider_web/controllers/login_controller.ex:425
 #, elixir-autogen, elixir-format
 msgid "Access when you're not using it"
 msgstr ""
@@ -71,7 +72,7 @@ msgstr ""
 msgid "Back to sign in"
 msgstr ""
 
-#: lib/authmk_oauth_provider_web/controllers/account_html/show.html.heex:62
+#: lib/authmk_oauth_provider_web/controllers/account_html/show.html.heex:107
 #: lib/authmk_oauth_provider_web/controllers/login_html/reset_password.html.heex:32
 #, elixir-autogen, elixir-format
 msgid "Change password"
@@ -85,7 +86,7 @@ msgstr ""
 #: lib/authmk_oauth_provider_web/controllers/login_controller.ex:316
 #: lib/authmk_oauth_provider_web/controllers/login_controller.ex:323
 #: lib/authmk_oauth_provider_web/controllers/login_html/reset_password.html.heex:8
-#: lib/authmk_oauth_provider_web/email_templates.ex:157
+#: lib/authmk_oauth_provider_web/email_templates.ex:159
 #, elixir-autogen, elixir-format
 msgid "Choose a new password"
 msgstr ""
@@ -188,10 +189,11 @@ msgstr ""
 #: lib/authmk_oauth_provider_web/controllers/account_html/passkeys.html.heex:54
 #: lib/authmk_oauth_provider_web/controllers/account_html/show.html.heex:25
 #: lib/authmk_oauth_provider_web/controllers/login_html/register.html.heex:41
-#: lib/authmk_oauth_provider_web/live/admin/client_live.ex:161
+#: lib/authmk_oauth_provider_web/live/admin/client_live.ex:169
 #: lib/authmk_oauth_provider_web/live/admin/clients_live.ex:67
 #: lib/authmk_oauth_provider_web/live/admin/clients_live.ex:93
 #: lib/authmk_oauth_provider_web/live/admin/groups_live.ex:184
+#: lib/authmk_oauth_provider_web/live/admin/mapper_section.ex:139
 #: lib/authmk_oauth_provider_web/live/admin/realm_live.ex:101
 #: lib/authmk_oauth_provider_web/live/admin/realms_live.ex:57
 #: lib/authmk_oauth_provider_web/live/admin/realms_live.ex:77
@@ -208,7 +210,7 @@ msgstr ""
 msgid "New here?"
 msgstr ""
 
-#: lib/authmk_oauth_provider_web/controllers/account_html/show.html.heex:51
+#: lib/authmk_oauth_provider_web/controllers/account_html/show.html.heex:96
 #: lib/authmk_oauth_provider_web/controllers/login_html/reset_password.html.heex:27
 #, elixir-autogen, elixir-format
 msgid "New password"
@@ -220,7 +222,7 @@ msgid "Open navigation"
 msgstr ""
 
 #: lib/authmk_oauth_provider_web/controllers/account_html.ex:33
-#: lib/authmk_oauth_provider_web/controllers/account_html/show.html.heex:33
+#: lib/authmk_oauth_provider_web/controllers/account_html/show.html.heex:78
 #: lib/authmk_oauth_provider_web/controllers/login_html/new.html.heex:112
 #: lib/authmk_oauth_provider_web/controllers/login_html/register.html.heex:59
 #: lib/authmk_oauth_provider_web/live/admin/users_live.ex:118
@@ -253,7 +255,7 @@ msgstr ""
 #: lib/authmk_oauth_provider_web/controllers/login_html/new.html.heex:50
 #: lib/authmk_oauth_provider_web/controllers/login_html/new.html.heex:126
 #: lib/authmk_oauth_provider_web/controllers/login_html/register.html.heex:85
-#: lib/authmk_oauth_provider_web/email_templates.ex:131
+#: lib/authmk_oauth_provider_web/email_templates.ex:133
 #, elixir-autogen, elixir-format
 msgid "Sign in"
 msgstr ""
@@ -273,7 +275,7 @@ msgstr ""
 msgid "Sign in with your username instead"
 msgstr ""
 
-#: lib/authmk_oauth_provider_web/controllers/account_html/show.html.heex:118
+#: lib/authmk_oauth_provider_web/controllers/account_html/show.html.heex:163
 #: lib/authmk_oauth_provider_web/controllers/login_controller.ex:253
 #: lib/authmk_oauth_provider_web/controllers/login_html/logout.html.heex:41
 #: lib/authmk_oauth_provider_web/controllers/login_html/new.html.heex:46
@@ -292,7 +294,7 @@ msgstr ""
 msgid "Skip to content"
 msgstr ""
 
-#: lib/authmk_oauth_provider_web/controllers/login_controller.ex:400
+#: lib/authmk_oauth_provider_web/controllers/login_controller.ex:403
 #, elixir-autogen, elixir-format
 msgid "Some of your details aren't valid. Check them and try again."
 msgstr ""
@@ -302,8 +304,8 @@ msgstr ""
 msgid "Something went wrong"
 msgstr ""
 
-#: lib/authmk_oauth_provider_web/controllers/account_controller.ex:271
-#: lib/authmk_oauth_provider_web/controllers/login_controller.ex:404
+#: lib/authmk_oauth_provider_web/controllers/account_controller.ex:377
+#: lib/authmk_oauth_provider_web/controllers/login_controller.ex:407
 #, elixir-autogen, elixir-format
 msgid "Something went wrong. Please try again."
 msgstr ""
@@ -323,7 +325,7 @@ msgstr ""
 msgid "Taking you back to the app."
 msgstr ""
 
-#: lib/authmk_oauth_provider_web/controllers/login_controller.ex:397
+#: lib/authmk_oauth_provider_web/controllers/login_controller.ex:400
 #: lib/authmk_oauth_provider_web/controllers/login_html/reset_password.html.heex:36
 #, elixir-autogen, elixir-format
 msgid "That link has expired or was already used. Ask for a new one."
@@ -346,7 +348,7 @@ msgstr ""
 msgid "Username"
 msgstr ""
 
-#: lib/authmk_oauth_provider_web/controllers/login_controller.ex:383
+#: lib/authmk_oauth_provider_web/controllers/login_controller.ex:386
 #, elixir-autogen, elixir-format
 msgid "Verify your email address first. We've sent you a link: open it, then sign in again."
 msgstr ""
@@ -377,7 +379,7 @@ msgstr ""
 msgid "You're signed in to %{realm} as %{user}."
 msgstr ""
 
-#: lib/authmk_oauth_provider_web/controllers/login_controller.ex:418
+#: lib/authmk_oauth_provider_web/controllers/login_controller.ex:421
 #, elixir-autogen, elixir-format
 msgid "Your email address"
 msgstr ""
@@ -387,7 +389,7 @@ msgstr ""
 msgid "Your email address is verified. You can sign in now."
 msgstr ""
 
-#: lib/authmk_oauth_provider_web/controllers/login_controller.ex:417
+#: lib/authmk_oauth_provider_web/controllers/login_controller.ex:420
 #, elixir-autogen, elixir-format
 msgid "Your name and profile details"
 msgstr ""
@@ -397,17 +399,17 @@ msgstr ""
 msgid "Your password is changed. Sign in with your new password."
 msgstr ""
 
-#: lib/authmk_oauth_provider_web/controllers/login_controller.ex:420
+#: lib/authmk_oauth_provider_web/controllers/login_controller.ex:423
 #, elixir-autogen, elixir-format
 msgid "Your phone number"
 msgstr ""
 
-#: lib/authmk_oauth_provider_web/controllers/login_controller.ex:419
+#: lib/authmk_oauth_provider_web/controllers/login_controller.ex:422
 #, elixir-autogen, elixir-format
 msgid "Your postal address"
 msgstr ""
 
-#: lib/authmk_oauth_provider_web/controllers/login_controller.ex:421
+#: lib/authmk_oauth_provider_web/controllers/login_controller.ex:424
 #, elixir-autogen, elixir-format
 msgid "Your roles"
 msgstr ""
@@ -427,82 +429,82 @@ msgstr ""
 msgid "Sign in to continue to %{app}."
 msgstr ""
 
-#: lib/authmk_oauth_provider_web/email_templates.ex:179
+#: lib/authmk_oauth_provider_web/email_templates.ex:197
 #, elixir-autogen, elixir-format
 msgid "Confirm deleting your %{realm} account"
 msgstr ""
 
-#: lib/authmk_oauth_provider_web/email_templates.ex:172
+#: lib/authmk_oauth_provider_web/email_templates.ex:174
 #, elixir-autogen, elixir-format
 msgid "Confirm email address"
 msgstr ""
 
-#: lib/authmk_oauth_provider_web/email_templates.ex:143
+#: lib/authmk_oauth_provider_web/email_templates.ex:145
 #, elixir-autogen, elixir-format
 msgid "Confirm that this is your email address to sign in to %{realm}."
 msgstr ""
 
-#: lib/authmk_oauth_provider_web/email_templates.ex:169
+#: lib/authmk_oauth_provider_web/email_templates.ex:171
 #, elixir-autogen, elixir-format
 msgid "Confirm this address to make it your %{realm} account's email address."
 msgstr ""
 
-#: lib/authmk_oauth_provider_web/email_templates.ex:167
+#: lib/authmk_oauth_provider_web/email_templates.ex:169
 #, elixir-autogen, elixir-format
 msgid "Confirm your new email address for %{realm}"
 msgstr ""
 
-#: lib/authmk_oauth_provider_web/email_templates.ex:181
+#: lib/authmk_oauth_provider_web/email_templates.ex:199
 #, elixir-autogen, elixir-format
 msgid "Delete my account"
 msgstr ""
 
-#: lib/authmk_oauth_provider_web/email_templates.ex:294
+#: lib/authmk_oauth_provider_web/email_templates.ex:312
 #, elixir-autogen, elixir-format
 msgid "If the button doesn't work, open this link:"
 msgstr ""
 
-#: lib/authmk_oauth_provider_web/email_templates.ex:173
+#: lib/authmk_oauth_provider_web/email_templates.ex:175
 #, elixir-autogen, elixir-format
 msgid "If you didn't ask for this, ignore this email."
 msgstr ""
 
-#: lib/authmk_oauth_provider_web/email_templates.ex:182
+#: lib/authmk_oauth_provider_web/email_templates.ex:200
 #, elixir-autogen, elixir-format
 msgid "If you didn't ask for this, ignore this email: your account stays."
 msgstr ""
 
-#: lib/authmk_oauth_provider_web/email_templates.ex:145
+#: lib/authmk_oauth_provider_web/email_templates.ex:147
 #, elixir-autogen, elixir-format
 msgid "If you didn't create an account, ignore this email."
 msgstr ""
 
-#: lib/authmk_oauth_provider_web/email_templates.ex:151
+#: lib/authmk_oauth_provider_web/email_templates.ex:153
 #, elixir-autogen, elixir-format
 msgid "Reset your password for %{realm}"
 msgstr ""
 
-#: lib/authmk_oauth_provider_web/email_templates.ex:153
+#: lib/authmk_oauth_provider_web/email_templates.ex:155
 #, elixir-autogen, elixir-format
 msgid "Someone asked to reset the password of your %{realm} account. If it was you, choose a new one."
 msgstr ""
 
-#: lib/authmk_oauth_provider_web/email_templates.ex:159
+#: lib/authmk_oauth_provider_web/email_templates.ex:161
 #, elixir-autogen, elixir-format
 msgid "The link works for an hour. If you didn't ask for it, ignore this email: your password stays the same."
 msgstr ""
 
-#: lib/authmk_oauth_provider_web/email_templates.ex:180
+#: lib/authmk_oauth_provider_web/email_templates.ex:198
 #, elixir-autogen, elixir-format
 msgid "This deletes your %{realm} account for good."
 msgstr ""
 
-#: lib/authmk_oauth_provider_web/email_templates.ex:144
+#: lib/authmk_oauth_provider_web/email_templates.ex:146
 #, elixir-autogen, elixir-format
 msgid "Verify email address"
 msgstr ""
 
-#: lib/authmk_oauth_provider_web/email_templates.ex:141
+#: lib/authmk_oauth_provider_web/email_templates.ex:143
 #, elixir-autogen, elixir-format
 msgid "Verify your email address for %{realm}"
 msgstr ""
@@ -539,26 +541,26 @@ msgstr ""
 msgid "Sign in again"
 msgstr ""
 
-#: lib/authmk_oauth_provider_web/controllers/account_controller.ex:111
-#: lib/authmk_oauth_provider_web/controllers/login_controller.ex:374
-#: lib/authmk_oauth_provider_web/controllers/login_controller.ex:388
+#: lib/authmk_oauth_provider_web/controllers/account_controller.ex:197
+#: lib/authmk_oauth_provider_web/controllers/login_controller.ex:377
+#: lib/authmk_oauth_provider_web/controllers/login_controller.ex:391
 #, elixir-autogen, elixir-format
 msgid "That code isn't right, or it has expired. Try again."
 msgstr ""
 
-#: lib/authmk_oauth_provider_web/controllers/login_controller.ex:391
+#: lib/authmk_oauth_provider_web/controllers/login_controller.ex:394
 #, elixir-autogen, elixir-format
 msgid "That took too long. Sign in again."
 msgstr ""
 
-#: lib/authmk_oauth_provider_web/controllers/login_controller.ex:394
+#: lib/authmk_oauth_provider_web/controllers/login_controller.ex:397
 #, elixir-autogen, elixir-format
 msgid "Too many wrong codes. Sign in again."
 msgstr ""
 
-#: lib/authmk_oauth_provider_web/controllers/account_controller.ex:74
+#: lib/authmk_oauth_provider_web/controllers/account_controller.ex:160
 #: lib/authmk_oauth_provider_web/controllers/account_html/passkeys.html.heex:113
-#: lib/authmk_oauth_provider_web/controllers/account_html/show.html.heex:71
+#: lib/authmk_oauth_provider_web/controllers/account_html/show.html.heex:116
 #: lib/authmk_oauth_provider_web/controllers/account_html/two_factor.html.heex:8
 #: lib/authmk_oauth_provider_web/controllers/login_controller.ex:70
 #: lib/authmk_oauth_provider_web/controllers/login_html/new.html.heex:42
@@ -644,7 +646,7 @@ msgstr ""
 msgid "Key:"
 msgstr ""
 
-#: lib/authmk_oauth_provider_web/controllers/account_controller.ex:126
+#: lib/authmk_oauth_provider_web/controllers/account_controller.ex:212
 #: lib/authmk_oauth_provider_web/controllers/account_html/backup_codes.html.heex:8
 #: lib/authmk_oauth_provider_web/controllers/account_html/two_factor.html.heex:33
 #, elixir-autogen, elixir-format
@@ -671,7 +673,7 @@ msgstr ""
 msgid "Set up"
 msgstr ""
 
-#: lib/authmk_oauth_provider_web/controllers/account_controller.ex:170
+#: lib/authmk_oauth_provider_web/controllers/account_controller.ex:256
 #: lib/authmk_oauth_provider_web/controllers/account_html/two_factor_setup.html.heex:8
 #, elixir-autogen, elixir-format
 msgid "Set up two-factor authentication"
@@ -682,7 +684,7 @@ msgstr ""
 msgid "Signing in will ask for your password only."
 msgstr ""
 
-#: lib/authmk_oauth_provider_web/controllers/account_controller.ex:247
+#: lib/authmk_oauth_provider_web/controllers/account_controller.ex:342
 #, elixir-autogen, elixir-format
 msgid "That password isn't right. Try again."
 msgstr ""
@@ -702,22 +704,22 @@ msgstr ""
 msgid "Turn on"
 msgstr ""
 
-#: lib/authmk_oauth_provider_web/controllers/account_controller.ex:250
+#: lib/authmk_oauth_provider_web/controllers/account_controller.ex:345
 #, elixir-autogen, elixir-format
 msgid "Two-factor authentication is already on."
 msgstr ""
 
-#: lib/authmk_oauth_provider_web/controllers/account_controller.ex:241
+#: lib/authmk_oauth_provider_web/controllers/account_controller.ex:336
 #, elixir-autogen, elixir-format
 msgid "Two-factor authentication is off."
 msgstr ""
 
-#: lib/authmk_oauth_provider_web/controllers/account_controller.ex:240
+#: lib/authmk_oauth_provider_web/controllers/account_controller.ex:335
 #, elixir-autogen, elixir-format
 msgid "Two-factor authentication is on."
 msgstr ""
 
-#: lib/authmk_oauth_provider_web/controllers/account_controller.ex:253
+#: lib/authmk_oauth_provider_web/controllers/account_controller.ex:348
 #, elixir-autogen, elixir-format
 msgid "Two-factor authentication isn't set up. Set it up first."
 msgstr ""
@@ -742,12 +744,12 @@ msgstr ""
 msgid "Email me a sign-in link"
 msgstr ""
 
-#: lib/authmk_oauth_provider_web/controllers/login_controller.ex:379
+#: lib/authmk_oauth_provider_web/controllers/login_controller.ex:382
 #, elixir-autogen, elixir-format
 msgid "Enter a valid email address."
 msgstr ""
 
-#: lib/authmk_oauth_provider_web/email_templates.ex:81
+#: lib/authmk_oauth_provider_web/email_templates.ex:82
 #, elixir-autogen, elixir-format
 msgid "Enter this code to sign in to %{realm}."
 msgstr ""
@@ -792,7 +794,7 @@ msgstr ""
 msgid "Send code"
 msgstr ""
 
-#: lib/authmk_oauth_provider_web/email_templates.ex:129
+#: lib/authmk_oauth_provider_web/email_templates.ex:131
 #, elixir-autogen, elixir-format
 msgid "Sign in to %{realm}"
 msgstr ""
@@ -809,22 +811,22 @@ msgstr ""
 msgid "Sign in with a link"
 msgstr ""
 
-#: lib/authmk_oauth_provider_web/email_templates.ex:82
+#: lib/authmk_oauth_provider_web/email_templates.ex:83
 #, elixir-autogen, elixir-format
 msgid "Sign-in code"
 msgstr ""
 
-#: lib/authmk_oauth_provider_web/email_templates.ex:84
+#: lib/authmk_oauth_provider_web/email_templates.ex:85
 #, elixir-autogen, elixir-format
 msgid "The code works for 10 minutes. If you didn't ask for it, ignore this email: nobody can sign in without it."
 msgstr ""
 
-#: lib/authmk_oauth_provider_web/email_templates.ex:133
+#: lib/authmk_oauth_provider_web/email_templates.ex:135
 #, elixir-autogen, elixir-format
 msgid "The link works for 10 minutes. If you didn't ask for it, ignore this email: nobody can sign in without it."
 msgstr ""
 
-#: lib/authmk_oauth_provider_web/controllers/login_controller.ex:377
+#: lib/authmk_oauth_provider_web/controllers/login_controller.ex:380
 #, elixir-autogen, elixir-format
 msgid "Too many wrong codes. Ask for a new one."
 msgstr ""
@@ -834,12 +836,12 @@ msgstr ""
 msgid "Use another address, or get a new code"
 msgstr ""
 
-#: lib/authmk_oauth_provider_web/email_templates.ex:130
+#: lib/authmk_oauth_provider_web/email_templates.ex:132
 #, elixir-autogen, elixir-format
 msgid "Use this link to sign in to %{realm}. It works once."
 msgstr ""
 
-#: lib/authmk_oauth_provider_web/email_templates.ex:80
+#: lib/authmk_oauth_provider_web/email_templates.ex:81
 #, elixir-autogen, elixir-format
 msgid "Your sign-in code for %{realm}"
 msgstr ""
@@ -860,19 +862,19 @@ msgstr ""
 msgid "Adding a passkey was cancelled. Try again."
 msgstr ""
 
-#: lib/authmk_oauth_provider_web/email_templates.ex:108
+#: lib/authmk_oauth_provider_web/email_templates.ex:109
 #: lib/authmk_oauth_provider_web/live/admin/sessions_live.ex:54
 #: lib/authmk_oauth_provider_web/live/admin/user_live.ex:282
 #, elixir-autogen, elixir-format
 msgid "Browser"
 msgstr ""
 
-#: lib/authmk_oauth_provider_web/email_templates.ex:109
+#: lib/authmk_oauth_provider_web/email_templates.ex:110
 #, elixir-autogen, elixir-format
 msgid "IP address"
 msgstr ""
 
-#: lib/authmk_oauth_provider_web/email_templates.ex:121
+#: lib/authmk_oauth_provider_web/email_templates.ex:123
 #, elixir-autogen, elixir-format
 msgid "If this was you, there's nothing to do. If it wasn't, reset your password now and turn on two-factor authentication."
 msgstr ""
@@ -882,7 +884,7 @@ msgstr ""
 msgid "Name (optional)"
 msgstr ""
 
-#: lib/authmk_oauth_provider_web/email_templates.ex:113
+#: lib/authmk_oauth_provider_web/email_templates.ex:115
 #, elixir-autogen, elixir-format
 msgid "New sign-in to your %{realm} account"
 msgstr ""
@@ -892,9 +894,9 @@ msgstr ""
 msgid "Passkey"
 msgstr ""
 
-#: lib/authmk_oauth_provider_web/controllers/account_controller.ex:148
+#: lib/authmk_oauth_provider_web/controllers/account_controller.ex:234
 #: lib/authmk_oauth_provider_web/controllers/account_html/passkeys.html.heex:8
-#: lib/authmk_oauth_provider_web/controllers/account_html/show.html.heex:80
+#: lib/authmk_oauth_provider_web/controllers/account_html/show.html.heex:125
 #: lib/authmk_oauth_provider_web/controllers/account_html/two_factor.html.heex:66
 #: lib/authmk_oauth_provider_web/controllers/login_html/new.html.heex:33
 #: lib/authmk_oauth_provider_web/live/admin/realm_live.ex:169
@@ -912,7 +914,7 @@ msgstr ""
 msgid "Rename"
 msgstr ""
 
-#: lib/authmk_oauth_provider_web/email_templates.ex:119
+#: lib/authmk_oauth_provider_web/email_templates.ex:121
 #, elixir-autogen, elixir-format
 msgid "Review your account's security"
 msgstr ""
@@ -947,7 +949,7 @@ msgstr ""
 msgid "That passkey didn't work here. Try again, or sign in another way."
 msgstr ""
 
-#: lib/authmk_oauth_provider_web/controllers/account_controller.ex:255
+#: lib/authmk_oauth_provider_web/controllers/account_controller.ex:361
 #, elixir-autogen, elixir-format
 msgid "That passkey isn't on your account."
 msgstr ""
@@ -957,7 +959,7 @@ msgstr ""
 msgid "To add a passkey, use a browser with JavaScript and passkey support."
 msgstr ""
 
-#: lib/authmk_oauth_provider_web/email_templates.ex:107
+#: lib/authmk_oauth_provider_web/email_templates.ex:108
 #: lib/authmk_oauth_provider_web/live/admin/events_live.ex:91
 #, elixir-autogen, elixir-format
 msgid "When"
@@ -968,22 +970,22 @@ msgstr ""
 msgid "You have no passkeys yet."
 msgstr ""
 
-#: lib/authmk_oauth_provider_web/email_templates.ex:115
+#: lib/authmk_oauth_provider_web/email_templates.ex:117
 #, elixir-autogen, elixir-format
 msgid "Your %{realm} account was just signed in to from a browser it hasn't used before."
 msgstr ""
 
-#: lib/authmk_oauth_provider_web/controllers/account_controller.ex:163
+#: lib/authmk_oauth_provider_web/controllers/account_controller.ex:249
 #, elixir-autogen, elixir-format
 msgid "Your passkey is added."
 msgstr ""
 
-#: lib/authmk_oauth_provider_web/controllers/account_controller.ex:165
+#: lib/authmk_oauth_provider_web/controllers/account_controller.ex:251
 #, elixir-autogen, elixir-format
 msgid "Your passkey is removed."
 msgstr ""
 
-#: lib/authmk_oauth_provider_web/controllers/account_controller.ex:164
+#: lib/authmk_oauth_provider_web/controllers/account_controller.ex:250
 #, elixir-autogen, elixir-format
 msgid "Your passkey is renamed."
 msgstr ""
@@ -1010,17 +1012,17 @@ msgid_plural "%{count} members"
 msgstr[0] ""
 msgstr[1] ""
 
-#: lib/authmk_oauth_provider_web/live/admin/client_live.ex:253
+#: lib/authmk_oauth_provider_web/live/admin/client_live.ex:278
 #, elixir-autogen, elixir-format
 msgid "A new secret replaces the old one at once."
 msgstr ""
 
-#: lib/authmk_oauth_provider_web/live/admin/client_live.ex:204
+#: lib/authmk_oauth_provider_web/live/admin/client_live.ex:229
 #, elixir-autogen, elixir-format
 msgid "Access token lifespan (seconds, empty for the realm's)"
 msgstr ""
 
-#: lib/authmk_oauth_provider_web/live/admin/client_live.ex:244
+#: lib/authmk_oauth_provider_web/live/admin/client_live.ex:269
 #, elixir-autogen, elixir-format
 msgid "Add"
 msgstr ""
@@ -1046,17 +1048,17 @@ msgstr ""
 msgid "Admin console"
 msgstr ""
 
-#: lib/authmk_oauth_provider_web/controllers/account_html/show.html.heex:125
+#: lib/authmk_oauth_provider_web/controllers/account_html/show.html.heex:170
 #, elixir-autogen, elixir-format
 msgid "Apps you let in"
 msgstr ""
 
-#: lib/authmk_oauth_provider_web/live/admin/client_live.ex:182
+#: lib/authmk_oauth_provider_web/live/admin/client_live.ex:190
 #, elixir-autogen, elixir-format
 msgid "Ask users for consent"
 msgstr ""
 
-#: lib/authmk_oauth_provider_web/live/admin/client_live.ex:187
+#: lib/authmk_oauth_provider_web/live/admin/client_live.ex:195
 #, elixir-autogen, elixir-format
 msgid "Authorization code flow"
 msgstr ""
@@ -1071,7 +1073,7 @@ msgstr ""
 msgid "Bearer-only (API that checks tokens)"
 msgstr ""
 
-#: lib/authmk_oauth_provider_web/controllers/account_controller.ex:261
+#: lib/authmk_oauth_provider_web/controllers/account_controller.ex:367
 #, elixir-autogen, elixir-format
 msgid "Choose a password you haven't used recently."
 msgstr ""
@@ -1087,22 +1089,22 @@ msgstr ""
 msgid "Client ID"
 msgstr ""
 
-#: lib/authmk_oauth_provider_web/live/admin/client_live.ex:193
+#: lib/authmk_oauth_provider_web/live/admin/client_live.ex:201
 #, elixir-autogen, elixir-format
 msgid "Client credentials (service account)"
 msgstr ""
 
-#: lib/authmk_oauth_provider_web/live/admin/client_live.ex:113
+#: lib/authmk_oauth_provider_web/live/admin/client_live.ex:121
 #, elixir-autogen, elixir-format
 msgid "Client deleted."
 msgstr ""
 
-#: lib/authmk_oauth_provider_web/live/admin/client_live.ex:86
+#: lib/authmk_oauth_provider_web/live/admin/client_live.ex:94
 #, elixir-autogen, elixir-format
 msgid "Client saved."
 msgstr ""
 
-#: lib/authmk_oauth_provider_web/live/admin/client_live.ex:148
+#: lib/authmk_oauth_provider_web/live/admin/client_live.ex:156
 #, elixir-autogen, elixir-format
 msgid "Client secret"
 msgstr ""
@@ -1134,7 +1136,7 @@ msgstr ""
 msgid "Contained role"
 msgstr ""
 
-#: lib/authmk_oauth_provider_web/live/admin/client_live.ex:149
+#: lib/authmk_oauth_provider_web/live/admin/client_live.ex:157
 #, elixir-autogen, elixir-format
 msgid "Copy it now: it won't be shown again."
 msgstr ""
@@ -1159,12 +1161,12 @@ msgstr ""
 msgid "Create role"
 msgstr ""
 
-#: lib/authmk_oauth_provider_web/live/admin/client_live.ex:251
+#: lib/authmk_oauth_provider_web/live/admin/client_live.ex:276
 #, elixir-autogen, elixir-format
 msgid "Credentials"
 msgstr ""
 
-#: lib/authmk_oauth_provider_web/controllers/account_html/show.html.heex:42
+#: lib/authmk_oauth_provider_web/controllers/account_html/show.html.heex:87
 #, elixir-autogen, elixir-format
 msgid "Current password"
 msgstr ""
@@ -1180,8 +1182,9 @@ msgstr ""
 msgid "Default group"
 msgstr ""
 
-#: lib/authmk_oauth_provider_web/live/admin/client_live.ex:229
+#: lib/authmk_oauth_provider_web/live/admin/client_live.ex:254
 #: lib/authmk_oauth_provider_web/live/admin/groups_live.ex:140
+#: lib/authmk_oauth_provider_web/live/admin/mapper_section.ex:120
 #: lib/authmk_oauth_provider_web/live/admin/roles_live.ex:134
 #, elixir-autogen, elixir-format
 msgid "Delete %{name}"
@@ -1192,7 +1195,7 @@ msgstr ""
 msgid "Delete %{name} and the groups inside it?"
 msgstr ""
 
-#: lib/authmk_oauth_provider_web/live/admin/client_live.ex:271
+#: lib/authmk_oauth_provider_web/live/admin/client_live.ex:296
 #, elixir-autogen, elixir-format
 msgid "Delete client"
 msgstr ""
@@ -1203,7 +1206,7 @@ msgstr ""
 msgid "Delete realm"
 msgstr ""
 
-#: lib/authmk_oauth_provider_web/live/admin/client_live.ex:269
+#: lib/authmk_oauth_provider_web/live/admin/client_live.ex:294
 #, elixir-autogen, elixir-format
 msgid "Delete the client %{id}?"
 msgstr ""
@@ -1213,7 +1216,7 @@ msgstr ""
 msgid "Delete the realm %{name}? This can't be undone."
 msgstr ""
 
-#: lib/authmk_oauth_provider_web/live/admin/client_live.ex:228
+#: lib/authmk_oauth_provider_web/live/admin/client_live.ex:253
 #: lib/authmk_oauth_provider_web/live/admin/roles_live.ex:133
 #, elixir-autogen, elixir-format
 msgid "Delete the role %{name}?"
@@ -1270,7 +1273,7 @@ msgstr ""
 msgid "Enable"
 msgstr ""
 
-#: lib/authmk_oauth_provider_web/live/admin/client_live.ex:178
+#: lib/authmk_oauth_provider_web/live/admin/client_live.ex:186
 #: lib/authmk_oauth_provider_web/live/admin/clients_live.ex:74
 #: lib/authmk_oauth_provider_web/live/admin/realm_live.ex:108
 #: lib/authmk_oauth_provider_web/live/admin/realms_live.ex:66
@@ -1335,7 +1338,7 @@ msgstr ""
 msgid "Held in the end, with groups, default roles, and composites:"
 msgstr ""
 
-#: lib/authmk_oauth_provider_web/live/admin/client_live.ex:162
+#: lib/authmk_oauth_provider_web/live/admin/client_live.ex:170
 #, elixir-autogen, elixir-format
 msgid "Home page"
 msgstr ""
@@ -1361,7 +1364,7 @@ msgstr ""
 msgid "Leave %{group}"
 msgstr ""
 
-#: lib/authmk_oauth_provider_web/live/admin/client_live.ex:261
+#: lib/authmk_oauth_provider_web/live/admin/client_live.ex:286
 #, elixir-autogen, elixir-format
 msgid "Make a new secret? The old one stops working."
 msgstr ""
@@ -1397,13 +1400,13 @@ msgstr ""
 msgid "New realm"
 msgstr ""
 
-#: lib/authmk_oauth_provider_web/live/admin/client_live.ex:242
+#: lib/authmk_oauth_provider_web/live/admin/client_live.ex:267
 #: lib/authmk_oauth_provider_web/live/admin/roles_live.ex:183
 #, elixir-autogen, elixir-format
 msgid "New role"
 msgstr ""
 
-#: lib/authmk_oauth_provider_web/live/admin/client_live.ex:263
+#: lib/authmk_oauth_provider_web/live/admin/client_live.ex:288
 #, elixir-autogen, elixir-format
 msgid "New secret"
 msgstr ""
@@ -1413,7 +1416,7 @@ msgstr ""
 msgid "No"
 msgstr ""
 
-#: lib/authmk_oauth_provider_web/controllers/account_html/show.html.heex:127
+#: lib/authmk_oauth_provider_web/controllers/account_html/show.html.heex:172
 #, elixir-autogen, elixir-format
 msgid "No apps have asked for access yet."
 msgstr ""
@@ -1505,13 +1508,13 @@ msgstr ""
 msgid "Realms"
 msgstr ""
 
-#: lib/authmk_oauth_provider_web/live/admin/client_live.ex:166
+#: lib/authmk_oauth_provider_web/live/admin/client_live.ex:174
 #: lib/authmk_oauth_provider_web/live/admin/clients_live.ex:103
 #, elixir-autogen, elixir-format
 msgid "Redirect URIs, one per line"
 msgstr ""
 
-#: lib/authmk_oauth_provider_web/live/admin/client_live.ex:209
+#: lib/authmk_oauth_provider_web/live/admin/client_live.ex:234
 #, elixir-autogen, elixir-format
 msgid "Refresh token lifespan (seconds, empty for the realm's)"
 msgstr ""
@@ -1537,7 +1540,7 @@ msgstr ""
 msgid "Remove %{name}"
 msgstr ""
 
-#: lib/authmk_oauth_provider_web/controllers/account_html/show.html.heex:142
+#: lib/authmk_oauth_provider_web/controllers/account_html/show.html.heex:187
 #, elixir-autogen, elixir-format
 msgid "Remove access"
 msgstr ""
@@ -1547,7 +1550,7 @@ msgstr ""
 msgid "Remove from realm"
 msgstr ""
 
-#: lib/authmk_oauth_provider_web/live/admin/client_live.ex:199
+#: lib/authmk_oauth_provider_web/live/admin/client_live.ex:207
 #, elixir-autogen, elixir-format
 msgid "Require PKCE"
 msgstr ""
@@ -1568,7 +1571,7 @@ msgstr ""
 msgid "Role %{name} created."
 msgstr ""
 
-#: lib/authmk_oauth_provider_web/live/admin/client_live.ex:219
+#: lib/authmk_oauth_provider_web/live/admin/client_live.ex:244
 #: lib/authmk_oauth_provider_web/live/admin/console.ex:75
 #: lib/authmk_oauth_provider_web/live/admin/roles_live.ex:14
 #: lib/authmk_oauth_provider_web/live/admin/roles_live.ex:94
@@ -1578,7 +1581,8 @@ msgid "Roles"
 msgstr ""
 
 #: lib/authmk_oauth_provider_web/controllers/account_html/show.html.heex:28
-#: lib/authmk_oauth_provider_web/live/admin/client_live.ex:211
+#: lib/authmk_oauth_provider_web/controllers/account_html/show.html.heex:72
+#: lib/authmk_oauth_provider_web/live/admin/client_live.ex:236
 #: lib/authmk_oauth_provider_web/live/admin/policies_live.ex:145
 #: lib/authmk_oauth_provider_web/live/admin/policies_live.ex:185
 #: lib/authmk_oauth_provider_web/live/admin/policies_live.ex:223
@@ -1605,7 +1609,7 @@ msgstr ""
 msgid "Session ended."
 msgstr ""
 
-#: lib/authmk_oauth_provider_web/live/admin/console.ex:77
+#: lib/authmk_oauth_provider_web/live/admin/console.ex:78
 #: lib/authmk_oauth_provider_web/live/admin/realm_live.ex:109
 #: lib/authmk_oauth_provider_web/live/admin/sessions_live.ex:14
 #: lib/authmk_oauth_provider_web/live/admin/sessions_live.ex:41
@@ -1614,7 +1618,7 @@ msgstr ""
 msgid "Sessions"
 msgstr ""
 
-#: lib/authmk_oauth_provider_web/live/admin/client_live.ex:156
+#: lib/authmk_oauth_provider_web/live/admin/client_live.ex:164
 #, elixir-autogen, elixir-format
 msgid "Settings"
 msgstr ""
@@ -1634,7 +1638,7 @@ msgstr ""
 msgid "Sign out everywhere"
 msgstr ""
 
-#: lib/authmk_oauth_provider_web/controllers/account_html/show.html.heex:60
+#: lib/authmk_oauth_provider_web/controllers/account_html/show.html.heex:105
 #, elixir-autogen, elixir-format
 msgid "Sign out everywhere else"
 msgstr ""
@@ -1654,7 +1658,7 @@ msgstr ""
 msgid "Sign-in settings saved."
 msgstr ""
 
-#: lib/authmk_oauth_provider_web/live/admin/client_live.ex:171
+#: lib/authmk_oauth_provider_web/live/admin/client_live.ex:179
 #, elixir-autogen, elixir-format
 msgid "Sign-out redirect URIs, one per line"
 msgstr ""
@@ -1665,7 +1669,7 @@ msgstr ""
 msgid "Signed in"
 msgstr ""
 
-#: lib/authmk_oauth_provider_web/controllers/account_html/show.html.heex:103
+#: lib/authmk_oauth_provider_web/controllers/account_html/show.html.heex:148
 #, elixir-autogen, elixir-format
 msgid "Signed in %{date}"
 msgstr ""
@@ -1675,12 +1679,12 @@ msgstr ""
 msgid "Signed out of this realm."
 msgstr ""
 
-#: lib/authmk_oauth_provider_web/controllers/account_html/show.html.heex:67
+#: lib/authmk_oauth_provider_web/controllers/account_html/show.html.heex:112
 #, elixir-autogen, elixir-format
 msgid "Signing in"
 msgstr ""
 
-#: lib/authmk_oauth_provider_web/live/admin/console.ex:104
+#: lib/authmk_oauth_provider_web/live/admin/console.ex:105
 #, elixir-autogen, elixir-format
 msgid "Something went wrong."
 msgstr ""
@@ -1698,7 +1702,7 @@ msgstr ""
 msgid "Take back %{role}"
 msgstr ""
 
-#: lib/authmk_oauth_provider_web/controllers/account_controller.ex:206
+#: lib/authmk_oauth_provider_web/controllers/account_controller.ex:301
 #, elixir-autogen, elixir-format
 msgid "That app no longer has access. It will ask again next time."
 msgstr ""
@@ -1708,17 +1712,17 @@ msgstr ""
 msgid "That client doesn't exist."
 msgstr ""
 
-#: lib/authmk_oauth_provider_web/controllers/account_controller.ex:266
+#: lib/authmk_oauth_provider_web/controllers/account_controller.ex:372
 #, elixir-autogen, elixir-format
 msgid "That password doesn't meet this realm's rules. Try a longer, less guessable one."
 msgstr ""
 
-#: lib/authmk_oauth_provider_web/controllers/account_controller.ex:258
+#: lib/authmk_oauth_provider_web/controllers/account_controller.ex:364
 #, elixir-autogen, elixir-format
 msgid "That password is too long."
 msgstr ""
 
-#: lib/authmk_oauth_provider_web/controllers/account_controller.ex:257
+#: lib/authmk_oauth_provider_web/controllers/account_controller.ex:363
 #, elixir-autogen, elixir-format
 msgid "That password is too short."
 msgstr ""
@@ -1728,7 +1732,7 @@ msgstr ""
 msgid "That realm doesn't exist."
 msgstr ""
 
-#: lib/authmk_oauth_provider_web/controllers/account_controller.ex:203
+#: lib/authmk_oauth_provider_web/controllers/account_controller.ex:298
 #, elixir-autogen, elixir-format
 msgid "That session is signed out."
 msgstr ""
@@ -1748,12 +1752,12 @@ msgstr ""
 msgid "The master realm can't be deleted."
 msgstr ""
 
-#: lib/authmk_oauth_provider_web/controllers/account_html/show.html.heex:108
+#: lib/authmk_oauth_provider_web/controllers/account_html/show.html.heex:153
 #, elixir-autogen, elixir-format
 msgid "This browser"
 msgstr ""
 
-#: lib/authmk_oauth_provider_web/live/admin/client_live.ex:103
+#: lib/authmk_oauth_provider_web/live/admin/client_live.ex:111
 #, elixir-autogen, elixir-format
 msgid "This client has no secret."
 msgstr ""
@@ -1807,12 +1811,12 @@ msgstr ""
 msgid "Verified"
 msgstr ""
 
-#: lib/authmk_oauth_provider_web/live/admin/client_live.ex:176
+#: lib/authmk_oauth_provider_web/live/admin/client_live.ex:184
 #, elixir-autogen, elixir-format
 msgid "Web origins, one per line (+ for the redirect URIs' origins)"
 msgstr ""
 
-#: lib/authmk_oauth_provider_web/controllers/account_html/show.html.heex:87
+#: lib/authmk_oauth_provider_web/controllers/account_html/show.html.heex:132
 #, elixir-autogen, elixir-format
 msgid "Where you're signed in"
 msgstr ""
@@ -1832,7 +1836,7 @@ msgstr ""
 msgid "You can't disable or remove yourself here."
 msgstr ""
 
-#: lib/authmk_oauth_provider_web/controllers/account_controller.ex:42
+#: lib/authmk_oauth_provider_web/controllers/account_controller.ex:108
 #: lib/authmk_oauth_provider_web/controllers/account_html/show.html.heex:8
 #: lib/authmk_oauth_provider_web/controllers/login_html/new.html.heex:19
 #: lib/authmk_oauth_provider_web/controllers/page_html/home.html.heex:29
@@ -1840,12 +1844,12 @@ msgstr ""
 msgid "Your account"
 msgstr ""
 
-#: lib/authmk_oauth_provider_web/controllers/account_controller.ex:201
+#: lib/authmk_oauth_provider_web/controllers/account_controller.ex:287
 #, elixir-autogen, elixir-format
 msgid "Your details are saved."
 msgstr ""
 
-#: lib/authmk_oauth_provider_web/controllers/account_controller.ex:202
+#: lib/authmk_oauth_provider_web/controllers/account_controller.ex:297
 #, elixir-autogen, elixir-format
 msgid "Your password is changed."
 msgstr ""
@@ -1925,7 +1929,7 @@ msgstr ""
 msgid "Event name"
 msgstr ""
 
-#: lib/authmk_oauth_provider_web/live/admin/console.ex:79
+#: lib/authmk_oauth_provider_web/live/admin/console.ex:80
 #: lib/authmk_oauth_provider_web/live/admin/events_live.ex:16
 #: lib/authmk_oauth_provider_web/live/admin/events_live.ex:65
 #, elixir-autogen, elixir-format
@@ -2092,4 +2096,265 @@ msgstr ""
 #: lib/authmk_oauth_provider_web/live/admin/policies_live.ex:183
 #, elixir-autogen, elixir-format
 msgid "Waits before locking (0: lock at once)"
+msgstr ""
+
+#: lib/authmk_oauth_provider_web/live/admin/mapper_section.ex:179
+#, elixir-autogen, elixir-format
+msgid "Always"
+msgstr ""
+
+#: lib/authmk_oauth_provider_web/live/admin/mapper_section.ex:85
+#: lib/authmk_oauth_provider_web/live/admin/mapper_section.ex:161
+#, elixir-autogen, elixir-format
+msgid "Audience"
+msgstr ""
+
+#: lib/authmk_oauth_provider_web/live/admin/client_live.ex:306
+#: lib/authmk_oauth_provider_web/live/admin/console.ex:77
+#: lib/authmk_oauth_provider_web/live/admin/mappers_live.ex:14
+#: lib/authmk_oauth_provider_web/live/admin/mappers_live.ex:25
+#, elixir-autogen, elixir-format
+msgid "Claim mappers"
+msgstr ""
+
+#: lib/authmk_oauth_provider_web/live/admin/mapper_section.ex:149
+#, elixir-autogen, elixir-format
+msgid "Claim name"
+msgstr ""
+
+#: lib/authmk_oauth_provider_web/live/admin/client_live.ex:308
+#, elixir-autogen, elixir-format
+msgid "Claims for this client's tokens only. They win over the realm's mappers."
+msgstr ""
+
+#: lib/authmk_oauth_provider_web/live/admin/mapper_section.ex:190
+#, elixir-autogen, elixir-format
+msgid "Create mapper"
+msgstr ""
+
+#: lib/authmk_oauth_provider_web/live/admin/mapper_section.ex:119
+#, elixir-autogen, elixir-format
+msgid "Delete the mapper %{name}?"
+msgstr ""
+
+#: lib/authmk_oauth_provider_web/live/admin/mapper_section.ex:167
+#, elixir-autogen, elixir-format
+msgid "Every value, as a list"
+msgstr ""
+
+#: lib/authmk_oauth_provider_web/live/admin/mapper_section.ex:83
+#, elixir-autogen, elixir-format
+msgid "Fixed value"
+msgstr ""
+
+#: lib/authmk_oauth_provider_web/live/admin/mapper_section.ex:173
+#, elixir-autogen, elixir-format
+msgid "Full group paths"
+msgstr ""
+
+#: lib/authmk_oauth_provider_web/live/admin/mapper_section.ex:84
+#, elixir-autogen, elixir-format
+msgid "Group membership"
+msgstr ""
+
+#: lib/authmk_oauth_provider_web/live/admin/mapper_section.ex:206
+#, elixir-autogen, elixir-format
+msgid "ID token and user info"
+msgstr ""
+
+#: lib/authmk_oauth_provider_web/live/admin/mapper_section.ex:186
+#, elixir-autogen, elixir-format
+msgid "In ID tokens and user info"
+msgstr ""
+
+#: lib/authmk_oauth_provider_web/live/admin/mapper_section.ex:188
+#, elixir-autogen, elixir-format
+msgid "In access tokens"
+msgstr ""
+
+#: lib/authmk_oauth_provider_web/live/admin/mapper_section.ex:143
+#, elixir-autogen, elixir-format
+msgid "Kind"
+msgstr ""
+
+#: lib/authmk_oauth_provider_web/live/admin/mapper_section.ex:56
+#, elixir-autogen, elixir-format
+msgid "Mapper %{name} created."
+msgstr ""
+
+#: lib/authmk_oauth_provider_web/live/admin/mappers_live.ex:33
+#, elixir-autogen, elixir-format
+msgid "Mappers add claims to the tokens of every client in the realm. A client's own mappers, on its page, win over these."
+msgstr ""
+
+#: lib/authmk_oauth_provider_web/live/admin/mapper_section.ex:138
+#, elixir-autogen, elixir-format
+msgid "New mapper"
+msgstr ""
+
+#: lib/authmk_oauth_provider_web/live/admin/mapper_section.ex:127
+#, elixir-autogen, elixir-format
+msgid "No mappers yet."
+msgstr ""
+
+#: lib/authmk_oauth_provider_web/live/admin/client_live.ex:224
+#, elixir-autogen, elixir-format
+msgid "None chosen: any scope."
+msgstr ""
+
+#: lib/authmk_oauth_provider_web/live/admin/mapper_section.ex:178
+#, elixir-autogen, elixir-format
+msgid "Only with the scope"
+msgstr ""
+
+#: lib/authmk_oauth_provider_web/live/admin/client_live.ex:210
+#, elixir-autogen, elixir-format
+msgid "Scopes it may ask for"
+msgstr ""
+
+#: lib/authmk_oauth_provider_web/live/admin/mapper_section.ex:82
+#: lib/authmk_oauth_provider_web/live/admin/mapper_section.ex:155
+#, elixir-autogen, elixir-format
+msgid "User attribute"
+msgstr ""
+
+#: lib/authmk_oauth_provider_web/live/admin/mapper_section.ex:161
+#, elixir-autogen, elixir-format
+msgid "Value"
+msgstr ""
+
+#: lib/authmk_oauth_provider_web/live/admin/mapper_section.ex:207
+#, elixir-autogen, elixir-format
+msgid "access token"
+msgstr ""
+
+#: lib/authmk_oauth_provider_web/live/admin/mapper_section.ex:200
+#, elixir-autogen, elixir-format
+msgid "groups"
+msgstr ""
+
+#: lib/authmk_oauth_provider_web/live/admin/mapper_section.ex:108
+#, elixir-autogen, elixir-format
+msgid "scope %{scope}"
+msgstr ""
+
+#: lib/authmk_oauth_provider_web/controllers/account_html.ex:78
+#, elixir-autogen, elixir-format
+msgid "%{label}, one per line"
+msgstr ""
+
+#: lib/authmk_oauth_provider_web/controllers/account_html.ex:54
+#: lib/authmk_oauth_provider_web/controllers/account_html.ex:89
+#, elixir-autogen, elixir-format
+msgid "Not set"
+msgstr ""
+
+#: lib/authmk_oauth_provider_web/controllers/account_html/show.html.heex:57
+#, elixir-autogen, elixir-format
+msgid "Profile"
+msgstr ""
+
+#: lib/authmk_oauth_provider_web/controllers/account_controller.ex:62
+#, elixir-autogen, elixir-format
+msgid "Some of your profile isn't right. See below."
+msgstr ""
+
+#: lib/authmk_oauth_provider_web/controllers/account_controller.ex:288
+#, elixir-autogen, elixir-format
+msgid "Your profile is saved."
+msgstr ""
+
+#: lib/authmk_oauth_provider_web/email_templates.ex:181
+#, elixir-autogen, elixir-format
+msgid "Approve changing your email address for %{realm}"
+msgstr ""
+
+#: lib/authmk_oauth_provider_web/email_templates.ex:187
+#, elixir-autogen, elixir-format
+msgid "Approve the change"
+msgstr ""
+
+#: lib/authmk_oauth_provider_web/controllers/account_html/show.html.heex:52
+#, elixir-autogen, elixir-format
+msgid "Change email address"
+msgstr ""
+
+#: lib/authmk_oauth_provider_web/controllers/account_controller.ex:292
+#, elixir-autogen, elixir-format
+msgid "Check your email. If your address is verified, approve the change from it first; then confirm the new address from the link sent to it."
+msgstr ""
+
+#: lib/authmk_oauth_provider_web/controllers/account_html/show.html.heex:33
+#, elixir-autogen, elixir-format
+msgid "Email address"
+msgstr ""
+
+#: lib/authmk_oauth_provider_web/controllers/account_html/show.html.heex:213
+#, elixir-autogen, elixir-format
+msgid "I understand that I lose access to this realm"
+msgstr ""
+
+#: lib/authmk_oauth_provider_web/email_templates.ex:189
+#, elixir-autogen, elixir-format
+msgid "If you didn't ask for this, ignore this email: your address stays, and you may want to change your password."
+msgstr ""
+
+#: lib/authmk_oauth_provider_web/controllers/account_html/show.html.heex:35
+#, elixir-autogen, elixir-format
+msgid "It's your address in every realm you're in. It changes once the new address is confirmed."
+msgstr ""
+
+#: lib/authmk_oauth_provider_web/controllers/account_html/show.html.heex:195
+#, elixir-autogen, elixir-format
+msgid "Leave %{realm}"
+msgstr ""
+
+#: lib/authmk_oauth_provider_web/controllers/account_html/show.html.heex:216
+#, elixir-autogen, elixir-format
+msgid "Leave this realm"
+msgstr ""
+
+#: lib/authmk_oauth_provider_web/email_templates.ex:111
+#, elixir-autogen, elixir-format
+msgid "New address"
+msgstr ""
+
+#: lib/authmk_oauth_provider_web/controllers/account_html/show.html.heex:48
+#, elixir-autogen, elixir-format
+msgid "New email address"
+msgstr ""
+
+#: lib/authmk_oauth_provider_web/email_templates.ex:183
+#, elixir-autogen, elixir-format
+msgid "Someone asked to change the email address of your %{realm} account. If it was you, approve it; the new address then gets a link to confirm."
+msgstr ""
+
+#: lib/authmk_oauth_provider_web/controllers/account_controller.ex:350
+#, elixir-autogen, elixir-format
+msgid "That email address isn't valid."
+msgstr ""
+
+#: lib/authmk_oauth_provider_web/controllers/account_html/show.html.heex:198
+#, elixir-autogen, elixir-format
+msgid "This removes you from this realm, with your profile, roles, sessions, and app access here. Your account stays, with any other realms you're in."
+msgstr ""
+
+#: lib/authmk_oauth_provider_web/controllers/account_controller.ex:359
+#, elixir-autogen, elixir-format
+msgid "Tick the box to confirm that you want to leave this realm."
+msgstr ""
+
+#: lib/authmk_oauth_provider_web/controllers/account_controller.ex:354
+#, elixir-autogen, elixir-format
+msgid "You can't leave this realm: you're its last owner. Make someone else an owner first."
+msgstr ""
+
+#: lib/authmk_oauth_provider_web/controllers/login_controller.ex:369
+#, elixir-autogen, elixir-format
+msgid "You have left this realm. Your account stays, with any other realms you're in."
+msgstr ""
+
+#: lib/authmk_oauth_provider_web/controllers/account_controller.ex:296
+#, elixir-autogen, elixir-format
+msgid "Your email address is changed."
 msgstr ""

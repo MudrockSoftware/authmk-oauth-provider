@@ -103,7 +103,7 @@ defmodule AuthmkOAuthProvider.Realms.Policy do
 
   # The account page's own changes: only with a live sign-in through the
   # realm. (`change_password` also passes the realm's password policy.)
-  @account_settings [:update_user]
+  @account_settings [:update_user, :change_email]
 
   # The OAuth endpoints that act for the signed-in user.
   @oauth_sign_in [:oauth2_authorize]

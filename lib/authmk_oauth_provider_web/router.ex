@@ -43,6 +43,8 @@ defmodule AuthmkOAuthProviderWeb.Router do
 
     # The signed-in member's own two-factor authentication.
     get "/account", AccountController, :show
+    post "/account/profile", AccountController, :update_profile
+    post "/account/leave", AccountController, :leave
     post "/account/sessions/end", AccountController, :end_session
     post "/account/apps/revoke", AccountController, :revoke_app
     get "/account/two-factor", AccountController, :two_factor
@@ -88,6 +90,7 @@ defmodule AuthmkOAuthProviderWeb.Router do
       live "/realms/:realm/roles", RolesLive
       live "/realms/:realm/clients", ClientsLive
       live "/realms/:realm/clients/:client_id", ClientLive
+      live "/realms/:realm/mappers", MappersLive, :index
       live "/realms/:realm/sessions", SessionsLive
       live "/realms/:realm/events", EventsLive
     end

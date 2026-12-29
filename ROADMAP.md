@@ -201,9 +201,9 @@ Each phase has a "Definition of Done". A phase is not finished until its tests p
 
 - [x] Realm roles and client roles, composite roles, default roles for new users (A13). Done here meanwhile (`AuthmkOAuthProvider.Roles`, tables `roles`, `role_composites`, `user_roles`): a member's roles go in access tokens as `realm_access` and `resource_access` with the `roles` scope (`Claims`)
 - [ ] Groups: hierarchy, attributes, role mappings inherited by members, default groups (done except attributes: `AuthmkOAuthProvider.Groups`, tables `groups`, `group_members`, `group_roles`; members hold the roles of their groups and the groups above; new members join default groups)
-- [ ] Client scopes as records: default and optional per client, consent text, include in token scope (A14)
-- [ ] Protocol mappers: user attribute, user property, hardcoded claim, hardcoded role, role name mapper, realm and client role mappers, group membership, audience, audience resolve, full name, address, pairwise subject, allowed web origins, session note
-- [ ] Mappers chosen per token type (ID token, access token, userinfo, introspection)
+- [ ] Client scopes as records: default and optional per client, consent text, include in token scope (A14). Meanwhile: the scopes are fixed (`AuthmkOAuthProvider.Scopes`), each client may be limited to some of them (admin console), and mappers can be tied to a scope
+- [ ] Protocol mappers: user attribute, user property, hardcoded claim, hardcoded role, role name mapper, realm and client role mappers, group membership, audience, audience resolve, full name, address, pairwise subject, allowed web origins, session note (user attribute and property, hardcoded claim, group membership, and audience done: `AuthmkOAuthProvider.Mappers`, table `claim_mappers`, per realm or per client, in the admin console)
+- [ ] Mappers chosen per token type (ID token, access token, userinfo, introspection) (done for access tokens, and for ID tokens and user info together: authmk has one hook for both (A25))
 - [ ] "Full scope allowed" and scope mappings for role filtering per client
 - [ ] Token preview ("evaluate") for a user and client
 
@@ -222,12 +222,12 @@ Each phase has a "Definition of Done". A phase is not finished until its tests p
 
 ### Phase 6 — Account Console
 
-- [ ] Personal info (driven by the user profile), email change with verification (started: `/realms/{realm}/account` changes the name; profile attributes and email change still to do)
+- [x] Personal info (driven by the user profile), email change with verification (done: `/realms/{realm}/account` changes the name, the realm's profile attributes the account console may change, and the email address: authmk's change-email flow, approved from a verified current address, then confirmed from the new one)
 - [x] Signing in: password, passkeys, TOTP, recovery codes; add and remove credentials (account page: change password with sign-out elsewhere; two-factor and passkey pages)
-- [ ] Device activity: sessions with device, IP, and location; sign out of one or all (started: the realm's sessions with sign-in time, sign out of one, or of all others with a password change; device, IP, and location still to do)
+- [ ] Device activity: sessions with device, IP, and location; sign out of one or all (started: the realm's sessions with sign-in time, browser, and IP address, sign out of one, or of all others with a password change; location still to do)
 - [x] Applications: granted consents and offline access, revoke (account page: apps with their scopes; removing access also ends their tokens, offline ones included)
 - [ ] Linked accounts: brokered identities, link and unlink (after Phase 7)
-- [ ] Delete account (when the realm allows it)
+- [x] Delete account (when the realm allows it). Users are server-wide, so a member leaves the realm (`AccountController.leave/2`: membership, profile values, roles, groups, sessions, and app access there); deleting the user is for admins
 
 **Done when:** a user manages their profile, credentials, sessions, and consents without an admin.
 

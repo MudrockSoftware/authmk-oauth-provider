@@ -41,6 +41,9 @@ defmodule AuthmkOAuthProvider.Auth do
       "/audit-log/list",
       "/audit-log/list-all"
     ],
+    # Members change their address from a realm's account page: a verified
+    # one only once the current address approves and the new one confirms.
+    user: [change_email: [enabled: true, confirm_current_email: true]],
     schema: [
       # A member can be turned off in a realm without leaving it.
       member: [additional_fields: [enabled: [type: :boolean, default: true, input: false]]]
@@ -104,7 +107,7 @@ defmodule AuthmkOAuthProvider.Auth do
         access_token_claims: &__MODULE__.access_token_claims/1,
         allow_dynamic_client_registration: true,
         allow_unauthenticated_client_registration: true,
-        scopes: ~w(openid profile email address phone offline_access roles web-origins acr basic)
+        scopes: AuthmkOAuthProvider.Scopes.all()
       }
     ]
 
@@ -211,6 +214,10 @@ defmodule AuthmkOAuthProvider.Auth do
 
   @impl Authmk
   def send_change_email_verification(data, ctx), do: Emails.deliver(:change_email, data, ctx)
+
+  @impl Authmk
+  def send_change_email_confirmation(data, ctx),
+    do: Emails.deliver(:change_email_confirmation, data, ctx)
 
   @impl Authmk
   def send_delete_account_verification(data, ctx),

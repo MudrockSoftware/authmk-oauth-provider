@@ -29,6 +29,51 @@
     </form>
   </section>
 
+  <section class="space-y-3" aria-labelledby="email-heading">
+    <h2 id="email-heading" class="text-lg font-semibold">{gettext("Email address")}</h2>
+    <p class="text-sm text-base-content/70">
+      {gettext(
+        "It's your address in every realm you're in. It changes once the new address is confirmed."
+      )}
+    </p>
+    <form id="email-form" method="post" action={@auth_path <> "/change-email"}>
+      <input type="hidden" name="callback_url" value={@page_path <> "?email_changed=true"} />
+      <input type="hidden" name="authmk_redirect" value={@page_path <> "?email_change=sent"} />
+      <input type="hidden" name="authmk_error_redirect" value={@page_path} />
+      <.input
+        id="email-new"
+        name="new_email"
+        type="email"
+        value=""
+        label={gettext("New email address")}
+        autocomplete="email"
+        required
+      />
+      <.button variant="outline" type="submit">{gettext("Change email address")}</.button>
+    </form>
+  </section>
+
+  <section :if={@attributes != []} class="space-y-3" aria-labelledby="profile-heading">
+    <h2 id="profile-heading" class="text-lg font-semibold">{gettext("Profile")}</h2>
+    <form id="profile-form" method="post" action={@page_path <> "/profile"}>
+      <input type="hidden" name="_csrf_token" value={Phoenix.Controller.get_csrf_token()} />
+      <.profile_field
+        :for={attribute <- @attributes}
+        attribute={attribute}
+        values={Map.get(@profile_values, attribute.name, [])}
+        errors={Map.get(@profile_errors, attribute.name, [])}
+      />
+      <.button
+        :if={Enum.any?(@attributes, &(&1.account in [:optional, :required]))}
+        id="profile-save"
+        variant="outline"
+        type="submit"
+      >
+        {gettext("Save")}
+      </.button>
+    </form>
+  </section>
+
   <section class="space-y-3" aria-labelledby="password-heading">
     <h2 id="password-heading" class="text-lg font-semibold">{gettext("Password")}</h2>
     <form id="password-form" method="post" action={@auth_path <> "/change-password"}>
@@ -143,5 +188,33 @@
         </form>
       </li>
     </ul>
+  </section>
+
+  <section class="space-y-3" aria-labelledby="leave-heading">
+    <h2 id="leave-heading" class="text-lg font-semibold">
+      {gettext("Leave %{realm}", realm: @realm_name)}
+    </h2>
+    <p class="text-sm text-base-content/70">
+      {gettext(
+        "This removes you from this realm, with your profile, roles, sessions, and app access here. Your account stays, with any other realms you're in."
+      )}
+    </p>
+    <form id="leave-form" method="post" action={@page_path <> "/leave"}>
+      <input type="hidden" name="_csrf_token" value={Phoenix.Controller.get_csrf_token()} />
+      <label class="label mb-3 gap-2 text-sm whitespace-normal">
+        <input
+          id="leave-confirm"
+          type="checkbox"
+          class="checkbox checkbox-sm"
+          name="confirm"
+          value="true"
+          required
+        />
+        {gettext("I understand that I lose access to this realm")}
+      </label>
+      <.button id="leave-realm" variant="error" type="submit">
+        {gettext("Leave this realm")}
+      </.button>
+    </form>
   </section>
 </Layouts.auth>

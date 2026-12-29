@@ -6,7 +6,7 @@ defmodule AuthmkOAuthProviderWeb.AdminConsoleTest do
   import AuthmkOAuthProvider.RealmsFixtures
   import AuthmkOAuthProviderWeb.OIDCHelpers
 
-  alias AuthmkOAuthProvider.{Clients, Groups, Realms, Roles, Users}
+  alias AuthmkOAuthProvider.{Clients, Groups, Mappers, Realms, Roles, Users}
   alias AuthmkOAuthProvider.Realms.Members
 
   setup do
@@ -151,6 +151,25 @@ defmodule AuthmkOAuthProviderWeb.AdminConsoleTest do
              "https://crm.test/b"
            ]
 
+    view
+    |> form("#client-settings-form", client: %{scopes: ["openid", "email"]})
+    |> render_submit()
+
+    assert Clients.get(acme, "crm-portal").scopes == ["openid", "email"]
+
+    view |> form("#mapper-form", mapper: %{kind: "hardcoded"}) |> render_change()
+
+    view
+    |> form("#mapper-form",
+      mapper: %{name: "tier", kind: "hardcoded", claim: "tier", value: "gold"}
+    )
+    |> render_submit()
+
+    assert [%{name: "tier"} = mapper] = Mappers.list(acme, Clients.get(acme, "crm-portal"))
+    assert Mappers.list(acme) == []
+    view |> element("#mapper-#{mapper.id} button") |> render_click()
+    assert Mappers.list(acme, Clients.get(acme, "crm-portal")) == []
+
     {:ok, view, html} = live(conn, path)
     refute html =~ "client-secret"
     view |> element("#rotate-secret") |> render_click()
@@ -158,6 +177,24 @@ defmodule AuthmkOAuthProviderWeb.AdminConsoleTest do
 
     view |> element("#delete-client") |> render_click()
     assert Clients.get(acme, "crm-portal") == nil
+  end
+
+  test "realm claim mappers page", %{conn: conn, acme: acme} do
+    {:ok, view, _html} = live(admin(conn), "/admin/realms/acme/mappers")
+
+    # Picking a kind shows its fields.
+    view |> form("#mapper-form", mapper: %{kind: "group_membership"}) |> render_change()
+    assert has_element?(view, "#mapper-form input[name='mapper[full_path]']")
+    refute has_element?(view, "#mapper-form input[name='mapper[attribute]']")
+
+    view
+    |> form("#mapper-form",
+      mapper: %{name: "groups", kind: "group_membership", claim: "groups", scope: "profile"}
+    )
+    |> render_submit()
+
+    assert [%{name: "groups", scope: "profile", oauth_client_id: nil}] = Mappers.list(acme)
+    assert has_element?(view, "#mappers li")
   end
 
   test "roles and groups pages", %{conn: conn, acme: acme} do

@@ -22,12 +22,13 @@ defmodule AuthmkOAuthProviderWeb.EmailTemplates do
           :verification
           | :reset_password
           | :change_email
+          | :change_email_confirmation
           | :delete_account
           | :magic_link
           | :login_alert
 
   @typedoc "Facts an email lists (a login alert's time, browser, and IP address)."
-  @type details :: [{:time | :browser | :ip_address, String.t()}]
+  @type details :: [{:time | :browser | :ip_address | :new_email, String.t()}]
 
   @type email :: %{subject: String.t(), text: String.t(), html: String.t()}
 
@@ -107,6 +108,7 @@ defmodule AuthmkOAuthProviderWeb.EmailTemplates do
   defp detail_label(:time), do: gettext("When")
   defp detail_label(:browser), do: gettext("Browser")
   defp detail_label(:ip_address), do: gettext("IP address")
+  defp detail_label(:new_email), do: gettext("New address")
 
   defp copy(:login_alert, realm) do
     %{
@@ -171,6 +173,22 @@ defmodule AuthmkOAuthProviderWeb.EmailTemplates do
         ),
       action: gettext("Confirm email address"),
       outro: gettext("If you didn't ask for this, ignore this email.")
+    }
+  end
+
+  defp copy(:change_email_confirmation, realm) do
+    %{
+      subject: gettext("Approve changing your email address for %{realm}", realm: realm),
+      intro:
+        gettext(
+          "Someone asked to change the email address of your %{realm} account. If it was you, approve it; the new address then gets a link to confirm.",
+          realm: realm
+        ),
+      action: gettext("Approve the change"),
+      outro:
+        gettext(
+          "If you didn't ask for this, ignore this email: your address stays, and you may want to change your password."
+        )
     }
   end
 

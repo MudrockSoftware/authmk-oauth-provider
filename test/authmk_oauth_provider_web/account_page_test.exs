@@ -5,9 +5,10 @@ defmodule AuthmkOAuthProviderWeb.AccountPageTest do
 
   import AuthmkOAuthProvider.RealmsFixtures
   import AuthmkOAuthProviderWeb.OIDCHelpers
+  import Swoosh.TestAssertions
 
   alias AuthmkOAuthProvider.{Clients, Consents}
-  alias AuthmkOAuthProvider.Realms.Sessions
+  alias AuthmkOAuthProvider.Realms.{Members, Profile, Sessions}
 
   @page "/realms/acme/account"
   @redirect "https://app.test/callback"
@@ -95,6 +96,136 @@ defmodule AuthmkOAuthProviderWeb.AccountPageTest do
       |> post("/realms/acme/auth/update-user", %{name: "Mallory"})
 
     assert json_response(denied, 401)["error"]["code"] == "unauthorized"
+  end
+
+  test "the realm's profile attributes", %{conn: conn, realm: realm, ada: ada} do
+    {:ok, _} = Profile.create_attribute(realm, %{name: "department", account: :required})
+
+    {:ok, _} =
+      Profile.create_attribute(realm, %{name: "skills", multivalued: true, account: :optional})
+
+    {:ok, _} = Profile.create_attribute(realm, %{name: "badge", account: :read_only})
+    {:ok, _} = Profile.create_attribute(realm, %{name: "internal", account: :hidden})
+    {:ok, _} = Profile.put(realm, ada.id, :admin, %{"badge" => "B-7", "internal" => "x"})
+
+    page = get(conn, @page)
+    document = document(page)
+    assert has?(document, "#profile-form #profile-department[required]")
+    assert has?(document, "#profile-form textarea#profile-skills")
+    assert has?(document, "#profile-badge")
+    refute has?(document, "#profile-badge input")
+    refute has?(document, "#profile-internal")
+
+    missing =
+      page |> recycle() |> post(@page <> "/profile", %{"attributes" => %{"department" => ""}})
+
+    assert html_response(missing, 422)
+    assert has?(LazyHTML.from_document(missing.resp_body), "#account-error")
+
+    saved =
+      page
+      |> recycle()
+      |> post(@page <> "/profile", %{
+        "attributes" => %{
+          "department" => "Research",
+          "skills" => "maths\r\nengines",
+          # Read-only and hidden ones can't change from here.
+          "badge" => "B-1",
+          "internal" => "y"
+        }
+      })
+
+    assert redirected_to(saved) == @page <> "?profile_saved=true"
+
+    assert Profile.values(realm, ada.id) == %{
+             "badge" => ["B-7"],
+             "department" => ["Research"],
+             "internal" => ["x"],
+             "skills" => ["maths", "engines"]
+           }
+  end
+
+  test "changing the email address: the current address approves, the new one confirms", %{
+    conn: conn,
+    ada: ada
+  } do
+    page = get(conn, @page)
+    assert has?(document(page), "#email-form")
+
+    sent =
+      submit(page, "/realms/acme/auth/change-email", %{
+        "new_email" => "ada@lovelace.test",
+        "callback_url" => @page <> "?email_changed=true",
+        "authmk_redirect" => @page <> "?email_change=sent",
+        "authmk_error_redirect" => @page
+      })
+
+    assert redirected_to(sent, 303) == @page <> "?email_change=sent"
+
+    approve =
+      receive do
+        {:email, %{to: [{_, "ada@example.com"}]} = email} ->
+          Regex.run(
+            ~r{http://localhost:4002(/realms/acme/auth/change-email/confirm\S+)},
+            email.text_body,
+            capture: :all_but_first
+          )
+      after
+        1000 -> flunk("no approval email")
+      end
+
+    [approve] = approve
+    approved = get(build_conn(), approve)
+    assert redirected_to(approved) =~ "/realms/acme/account?email_changed=true"
+
+    assert_email_sent(fn email ->
+      assert email.to == [{"", "ada@lovelace.test"}]
+      send(self(), {:verify, email.text_body})
+    end)
+
+    assert_received {:verify, body}
+
+    [verify] =
+      Regex.run(~r{http://localhost:4002(/realms/acme/auth/verify-email\S+)}, body,
+        capture: :all_but_first
+      )
+
+    assert redirected_to(get(build_conn(), verify)) =~ "/realms/acme/account?email_changed=true"
+
+    assert Authmk.Store.get_by(AuthmkOAuthProvider.Realms.ctx(), :user, id: ada.id).email ==
+             "ada@lovelace.test"
+  end
+
+  test "the email form needs a live sign-in through the realm", %{realm: realm} do
+    other = realm_fixture(name: "globex")
+    bob = user_fixture(%{email: "bob@example.com"}, [realm, other])
+    conn = sign_in(build_conn(), "globex", bob.email)
+
+    refused =
+      submit(conn, "/realms/acme/auth/change-email", %{
+        "new_email" => "bob@new.test",
+        "callback_url" => @page
+      })
+
+    assert refused.status in [401, 403]
+  end
+
+  test "leaving the realm", %{conn: conn, realm: realm, ada: ada} do
+    other = realm_fixture(name: "globex")
+    {:ok, _} = Members.add(other, ada.id)
+    page = get(conn, @page)
+    assert has?(document(page), "#leave-form")
+
+    unconfirmed = page |> recycle() |> post(@page <> "/leave", %{})
+    assert redirected_to(unconfirmed) == @page <> "?error=confirm_leave"
+    assert Members.get(realm, ada.id)
+
+    left = page |> recycle() |> post(@page <> "/leave", %{"confirm" => "true"})
+    assert redirected_to(left) == "/realms/acme/login?left=true"
+    refute Members.get(realm, ada.id)
+    assert Members.get(other, ada.id)
+    assert Sessions.list(realm, user_id: ada.id) == []
+    assert redirected_to(get(recycle(left), @page)) == "/realms/acme/login"
   end
 
   test "signing out another session", %{conn: conn, realm: realm, ada: ada} do

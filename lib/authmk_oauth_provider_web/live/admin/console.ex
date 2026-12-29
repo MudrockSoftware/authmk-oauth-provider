@@ -74,6 +74,7 @@ defmodule AuthmkOAuthProviderWeb.Admin.Console do
       {gettext("Groups"), base <> "/groups", "lucide-folder-tree", current == :groups},
       {gettext("Roles"), base <> "/roles", "lucide-badge-check", current == :roles},
       {gettext("Clients"), base <> "/clients", "lucide-boxes", current == :clients},
+      {gettext("Claim mappers"), base <> "/mappers", "lucide-tags", current == :mappers},
       {gettext("Sessions"), base <> "/sessions", "lucide-monitor-smartphone",
        current == :sessions},
       {gettext("Events"), base <> "/events", "lucide-scroll-text", current == :events}

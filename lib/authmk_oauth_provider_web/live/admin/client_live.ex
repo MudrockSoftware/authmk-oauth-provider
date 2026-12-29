@@ -1,10 +1,10 @@
 defmodule AuthmkOAuthProviderWeb.Admin.ClientLive do
-  @moduledoc "One OAuth client: its settings, secret, and roles."
+  @moduledoc "One OAuth client: its settings, scopes, secret, roles, and claim mappers."
 
   use AuthmkOAuthProviderWeb, :live_view
 
-  alias AuthmkOAuthProvider.{Clients, Roles}
-  alias AuthmkOAuthProviderWeb.Admin.Console
+  alias AuthmkOAuthProvider.{Clients, Roles, Scopes}
+  alias AuthmkOAuthProviderWeb.Admin.{Console, MapperSection}
 
   @list_fields ~w(redirect_uris post_logout_redirect_uris web_origins)
   @flags ~w(enabled consent_required standard_flow service_accounts require_pkce)a
@@ -56,6 +56,7 @@ defmodule AuthmkOAuthProviderWeb.Admin.ClientLive do
     |> assign(:form, to_form(form_params(client), as: :client))
     |> assign(:roles, Roles.list(socket.assigns.realm, client))
     |> assign(:role_form, to_form(%{"name" => "", "description" => ""}, as: :role))
+    |> MapperSection.assign_mappers(client)
   end
 
   defp form_params(client) do
@@ -77,8 +78,15 @@ defmodule AuthmkOAuthProviderWeb.Admin.ClientLive do
   end
 
   @impl true
+  def handle_event("mapper_" <> _rest = event, params, socket),
+    do: MapperSection.handle(event, params, socket, socket.assigns.client)
+
   def handle_event("save", %{"client" => params}, socket) do
-    attrs = Enum.reduce(@list_fields, params, &Map.update(&2, &1, [], fn text -> lines(text) end))
+    attrs =
+      @list_fields
+      |> Enum.reduce(params, &Map.update(&2, &1, [], fn text -> lines(text) end))
+      # No scope chosen: the client may ask for any.
+      |> Map.update("scopes", [], &Enum.filter(&1, fn scope -> scope in Scopes.all() end))
 
     case Clients.update(socket.assigns.client, attrs) do
       {:ok, client} ->
@@ -198,6 +206,23 @@ defmodule AuthmkOAuthProviderWeb.Admin.ClientLive do
                 type="checkbox"
                 label={gettext("Require PKCE")}
               />
+              <fieldset class="fieldset mb-2">
+                <legend class="fieldset-legend">{gettext("Scopes it may ask for")}</legend>
+                <input type="hidden" name="client[scopes][]" value="" />
+                <div id="client-scopes" class="flex flex-wrap gap-x-4 gap-y-1">
+                  <label :for={scope <- Scopes.all()} class="label gap-2 text-sm">
+                    <input
+                      type="checkbox"
+                      class="checkbox checkbox-sm"
+                      name="client[scopes][]"
+                      value={scope}
+                      checked={scope in @client.scopes}
+                    />
+                    <span class="font-mono">{scope}</span>
+                  </label>
+                </div>
+                <p class="label text-xs">{gettext("None chosen: any scope.")}</p>
+              </fieldset>
               <.input
                 field={@form[:access_token_lifespan]}
                 type="number"
@@ -275,6 +300,16 @@ defmodule AuthmkOAuthProviderWeb.Admin.ClientLive do
           </section>
         </div>
       </div>
+
+      <section class="card mt-6 border border-base-300 bg-base-100">
+        <div class="card-body">
+          <h2 class="card-title text-base">{gettext("Claim mappers")}</h2>
+          <p class="text-sm text-base-content/70">
+            {gettext("Claims for this client's tokens only. They win over the realm's mappers.")}
+          </p>
+          <MapperSection.section mappers={@mappers} form={@mapper_form} />
+        </div>
+      </section>
     </Console.page>
     """
   end

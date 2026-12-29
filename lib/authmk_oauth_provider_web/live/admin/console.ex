@@ -69,13 +69,27 @@ defmodule AuthmkOAuthProviderWeb.Admin.Console do
     [
       {gettext("Realms"), ~p"/admin", "lucide-layers", false},
       {gettext("Realm settings"), base, "lucide-settings", current == :realm},
+      {gettext("Security and email"), base <> "/security", "lucide-shield", current == :policies},
       {gettext("Users"), base <> "/users", "lucide-users", current == :users},
       {gettext("Groups"), base <> "/groups", "lucide-folder-tree", current == :groups},
       {gettext("Roles"), base <> "/roles", "lucide-badge-check", current == :roles},
       {gettext("Clients"), base <> "/clients", "lucide-boxes", current == :clients},
       {gettext("Sessions"), base <> "/sessions", "lucide-monitor-smartphone",
-       current == :sessions}
+       current == :sessions},
+      {gettext("Events"), base <> "/events", "lucide-scroll-text", current == :events}
     ]
+  end
+
+  @doc "Records what the signed-in admin did to the page's realm (`AuthmkOAuthProvider.AdminEvents`)."
+  @spec audit(Phoenix.LiveView.Socket.t(), String.t(), map(), keyword()) :: :ok
+  def audit(socket, action, metadata \\ %{}, opts \\ []) do
+    AuthmkOAuthProvider.AdminEvents.record(
+      socket.assigns.realm,
+      socket.assigns.current_user,
+      action,
+      metadata,
+      opts
+    )
   end
 
   @doc "A changeset's or error's message, for a flash."

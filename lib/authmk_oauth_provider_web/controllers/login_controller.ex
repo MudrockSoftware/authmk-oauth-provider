@@ -49,7 +49,7 @@ defmodule AuthmkOAuthProviderWeb.LoginController do
       remember_me: realm.remember_me,
       signed_in_user: signed_in,
       admin_console: realm.name == Realms.master() and Admins.admin?(signed_in),
-      redirect_to: continue_path(realm, oauth_query),
+      redirect_to: after_sign_in(realm, oauth_query, params),
       two_factor_to: page_path(realm, "/login/two-factor", oauth_query: oauth_query),
       error_to: page_path(realm, "/login", oauth_query: oauth_query, method: method)
     )
@@ -342,6 +342,10 @@ defmodule AuthmkOAuthProviderWeb.LoginController do
 
   defp client(realm, client_id),
     do: OAuthProvider.public_client(Auth, client_id, tenant: realm.id)
+
+  # Admins sent from the console go back to it once signed in.
+  defp after_sign_in(%Realm{name: "master"}, nil, %{"return" => "admin"}), do: "/admin"
+  defp after_sign_in(realm, oauth_query, _params), do: continue_path(realm, oauth_query)
 
   defp continue_path(realm, nil), do: page_path(realm, "/login")
   defp continue_path(realm, query), do: page_path(realm, "/login/continue", oauth_query: query)

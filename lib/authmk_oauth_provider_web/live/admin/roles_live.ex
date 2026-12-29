@@ -30,8 +30,9 @@ defmodule AuthmkOAuthProviderWeb.Admin.RolesLive do
   def handle_event("create", %{"role" => params}, socket) do
     case Roles.create(socket.assigns.realm, params) do
       {:ok, role} ->
-        {:noreply,
-         socket |> put_flash(:info, gettext("Role %{name} created.", name: role.name)) |> load()}
+        :ok = Console.audit(socket, "role.created", %{role: role.name})
+        message = gettext("Role %{name} created.", name: role.name)
+        {:noreply, socket |> put_flash(:info, message) |> load()}
 
       {:error, changeset} ->
         {:noreply, put_flash(socket, :error, Console.error_text(changeset))}
@@ -39,21 +40,28 @@ defmodule AuthmkOAuthProviderWeb.Admin.RolesLive do
   end
 
   def handle_event("toggle_default", %{"id" => id}, socket) do
-    with %{} = role <- role(socket, id),
-         do: {:ok, _role} = Roles.update(role, %{default: not role.default})
+    with %{} = role <- role(socket, id) do
+      {:ok, _role} = Roles.update(role, %{default: not role.default})
+      :ok = Console.audit(socket, "role.updated", %{role: role.name, default: not role.default})
+    end
 
     {:noreply, load(socket)}
   end
 
   def handle_event("delete", %{"id" => id}, socket) do
-    with %{} = role <- role(socket, id), do: {:ok, _role} = Roles.delete(role)
+    with %{} = role <- role(socket, id) do
+      {:ok, _role} = Roles.delete(role)
+      :ok = Console.audit(socket, "role.deleted", %{role: role.name})
+    end
+
     {:noreply, load(socket)}
   end
 
   def handle_event("add_composite", %{"role" => id, "child_id" => child_id}, socket) do
     with %{} = role <- role(socket, id),
-         %{} = child <- role(socket, child_id) do
-      _result = Roles.add_composite(role, child)
+         %{} = child <- role(socket, child_id),
+         :ok <- Roles.add_composite(role, child) do
+      :ok = Console.audit(socket, "role.composite_added", %{role: role.name, child: child.name})
     end
 
     {:noreply, load(socket)}
@@ -61,8 +69,10 @@ defmodule AuthmkOAuthProviderWeb.Admin.RolesLive do
 
   def handle_event("remove_composite", %{"id" => id, "child" => child_id}, socket) do
     with %{} = role <- role(socket, id),
-         %{} = child <- role(socket, child_id),
-         do: :ok = Roles.remove_composite(role, child)
+         %{} = child <- role(socket, child_id) do
+      :ok = Roles.remove_composite(role, child)
+      :ok = Console.audit(socket, "role.composite_removed", %{role: role.name, child: child.name})
+    end
 
     {:noreply, load(socket)}
   end

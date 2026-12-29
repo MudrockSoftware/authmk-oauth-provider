@@ -82,6 +82,7 @@ defmodule AuthmkOAuthProviderWeb.Admin.ClientLive do
 
     case Clients.update(socket.assigns.client, attrs) do
       {:ok, client} ->
+        :ok = Console.audit(socket, "client.updated", %{client_id: client.client_id})
         {:noreply, socket |> put_flash(:info, gettext("Client saved.")) |> load(client)}
 
       {:error, changeset} ->
@@ -95,6 +96,7 @@ defmodule AuthmkOAuthProviderWeb.Admin.ClientLive do
   def handle_event("rotate_secret", _params, socket) do
     case Clients.rotate_secret(socket.assigns.client) do
       {:ok, client} ->
+        :ok = Console.audit(socket, "client.secret_rotated", %{client_id: client.client_id})
         {:noreply, socket |> assign(:secret, client.secret) |> load(client)}
 
       {:error, :no_secret} ->
@@ -104,6 +106,7 @@ defmodule AuthmkOAuthProviderWeb.Admin.ClientLive do
 
   def handle_event("delete", _params, socket) do
     :ok = Clients.delete(socket.assigns.client)
+    :ok = Console.audit(socket, "client.deleted", %{client_id: socket.assigns.client.client_id})
 
     {:noreply,
      socket
@@ -113,13 +116,22 @@ defmodule AuthmkOAuthProviderWeb.Admin.ClientLive do
 
   def handle_event("create_role", %{"role" => params}, socket) do
     case Roles.create(socket.assigns.realm, params, socket.assigns.client) do
-      {:ok, _role} -> {:noreply, load(socket, socket.assigns.client)}
-      {:error, changeset} -> {:noreply, put_flash(socket, :error, Console.error_text(changeset))}
+      {:ok, role} ->
+        client_id = socket.assigns.client.client_id
+        :ok = Console.audit(socket, "role.created", %{role: role.name, client_id: client_id})
+        {:noreply, load(socket, socket.assigns.client)}
+
+      {:error, changeset} ->
+        {:noreply, put_flash(socket, :error, Console.error_text(changeset))}
     end
   end
 
   def handle_event("delete_role", %{"id" => id}, socket) do
-    with %{} = role <- Roles.get(socket.assigns.realm, id), do: {:ok, _role} = Roles.delete(role)
+    with %{} = role <- Roles.get(socket.assigns.realm, id) do
+      {:ok, _role} = Roles.delete(role)
+      :ok = Console.audit(socket, "role.deleted", %{role: role.name})
+    end
+
     {:noreply, load(socket, socket.assigns.client)}
   end
 

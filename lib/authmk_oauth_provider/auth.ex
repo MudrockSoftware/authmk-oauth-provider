@@ -36,7 +36,11 @@ defmodule AuthmkOAuthProvider.Auth do
     # Links authmk builds (emails, error pages) under the realm's authmk.
     endpoint_base_url: &__MODULE__.endpoint_base_url/1,
     # Checking a sign-in code without using it up: our pages never need it.
-    disabled_paths: ["/email-otp/check-verification-otp"],
+    disabled_paths: [
+      "/email-otp/check-verification-otp",
+      "/audit-log/list",
+      "/audit-log/list-all"
+    ],
     schema: [
       # A member can be turned off in a realm without leaving it.
       member: [additional_fields: [enabled: [type: :boolean, default: true, input: false]]]
@@ -68,6 +72,9 @@ defmodule AuthmkOAuthProvider.Auth do
       # Passkeys, where a realm allows them (Realms.LoginSettings). One that
       # verified the user (PIN, biometrics) counts as two factors.
       # On the realm's frontend URL, named after the realm.
+      # Who did what, per realm (the realm is the event's tenant). Read in
+      # the admin console; the JSON endpoints are off (`disabled_paths`).
+      {Authmk.Plugins.AuditLog, tenants: true, retention_days: 90},
       {Authmk.Plugins.Passkey,
        origin: &__MODULE__.passkey_origin/1,
        rp_id: &__MODULE__.passkey_rp_id/1,
@@ -105,10 +112,11 @@ defmodule AuthmkOAuthProvider.Auth do
   Puts authmk's options from the server config (`AuthmkOAuthProvider.Config`)
   in the application environment, where authmk reads them when it starts.
   Its secret is derived from `[server] secret_key_base`, so there is one
-  secret to keep. Options already there (`config/test.exs`) win.
+  secret to keep. Options already there (`config/test.exs`) win, and
+  `overrides` win over both.
   """
-  @spec configure(map()) :: :ok
-  def configure(config) do
+  @spec configure(map(), keyword()) :: :ok
+  def configure(config, overrides \\ []) do
     secret =
       config.server.secret_key_base
       |> Secret.value()
@@ -120,6 +128,7 @@ defmodule AuthmkOAuthProvider.Auth do
         [secret: secret, base_url: config.server.public_url],
         Application.get_env(:authmk_oauth_provider, __MODULE__, [])
       )
+      |> Keyword.merge(overrides)
 
     Application.put_env(:authmk_oauth_provider, __MODULE__, settings)
   end

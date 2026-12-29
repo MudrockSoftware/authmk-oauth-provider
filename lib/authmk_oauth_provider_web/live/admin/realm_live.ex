@@ -31,6 +31,8 @@ defmodule AuthmkOAuthProviderWeb.Admin.RealmLive do
 
     case Realms.update(socket.assigns.realm, params) do
       {:ok, realm} ->
+        :ok = Console.audit(socket, "realm.updated", %{fields: Map.keys(params)})
+
         {:noreply,
          socket
          |> put_flash(:info, gettext("Realm settings saved."))
@@ -44,6 +46,8 @@ defmodule AuthmkOAuthProviderWeb.Admin.RealmLive do
   def handle_event("save_login", %{"login_settings" => params}, socket) do
     case Realms.update_login_settings(socket.assigns.realm, params) do
       {:ok, settings} ->
+        :ok = Console.audit(socket, "login_settings.updated", params)
+
         {:noreply,
          socket
          |> put_flash(:info, gettext("Sign-in settings saved."))

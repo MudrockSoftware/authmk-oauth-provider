@@ -61,6 +61,11 @@ defmodule AuthmkOAuthProviderWeb.Admin.UserLive do
     {:ok, _member} = Members.set_enabled(realm, entry.user.id, enabled)
     if not enabled, do: :ok = Sessions.revoke_user(realm, entry.user.id)
 
+    :ok =
+      Console.audit(socket, if(enabled, do: "user.enabled", else: "user.disabled"), %{},
+        user_id: entry.user.id
+      )
+
     {:noreply,
      socket
      |> put_flash(
@@ -72,6 +77,7 @@ defmodule AuthmkOAuthProviderWeb.Admin.UserLive do
 
   def handle_event("sign_out", _params, socket) do
     :ok = Sessions.revoke_user(socket.assigns.realm, socket.assigns.entry.user.id)
+    :ok = Console.audit(socket, "user.signed_out", %{}, user_id: socket.assigns.entry.user.id)
     {:noreply, socket |> put_flash(:info, gettext("Signed out of this realm.")) |> reload()}
   end
 
@@ -79,6 +85,9 @@ defmodule AuthmkOAuthProviderWeb.Admin.UserLive do
     %{realm: realm, entry: entry} = socket.assigns
     :ok = Sessions.revoke_user(realm, entry.user.id)
     {:ok, _member} = Members.remove(realm, entry.user.id)
+
+    :ok =
+      Console.audit(socket, "user.removed", %{email: entry.user.email}, user_id: entry.user.id)
 
     {:noreply,
      socket
@@ -89,6 +98,8 @@ defmodule AuthmkOAuthProviderWeb.Admin.UserLive do
   def handle_event("grant_role", %{"role_id" => role_id}, socket) do
     with %{} = role <- Roles.get(socket.assigns.realm, role_id),
          :ok <- Roles.grant(socket.assigns.realm, socket.assigns.entry.user.id, role) do
+      user_id = socket.assigns.entry.user.id
+      :ok = Console.audit(socket, "user.role_granted", %{role: role.name}, user_id: user_id)
       {:noreply, reload(socket)}
     else
       _invalid -> {:noreply, socket}
@@ -97,28 +108,47 @@ defmodule AuthmkOAuthProviderWeb.Admin.UserLive do
 
   def handle_event("revoke_role", %{"id" => role_id}, socket) do
     with %{} = role <- Roles.get(socket.assigns.realm, role_id),
-         do: :ok = Roles.revoke(socket.assigns.entry.user.id, role)
+         do: revoked(socket, role)
 
     {:noreply, reload(socket)}
   end
 
   def handle_event("join_group", %{"group_id" => group_id}, socket) do
     with %{} = group <- Groups.get(socket.assigns.realm, group_id),
-         do: :ok = Groups.join(group, socket.assigns.entry.user.id)
+         do: joined(socket, group)
 
     {:noreply, reload(socket)}
   end
 
   def handle_event("leave_group", %{"id" => group_id}, socket) do
     with %{} = group <- Groups.get(socket.assigns.realm, group_id),
-         do: :ok = Groups.leave(group, socket.assigns.entry.user.id)
+         do: left(socket, group)
 
     {:noreply, reload(socket)}
   end
 
   def handle_event("revoke_session", %{"id" => id}, socket) do
     :ok = Sessions.revoke(socket.assigns.realm, id)
+    :ok = Console.audit(socket, "session.ended", %{}, user_id: socket.assigns.entry.user.id)
     {:noreply, reload(socket)}
+  end
+
+  defp revoked(socket, role) do
+    user_id = socket.assigns.entry.user.id
+    :ok = Roles.revoke(user_id, role)
+    Console.audit(socket, "user.role_revoked", %{role: role.name}, user_id: user_id)
+  end
+
+  defp joined(socket, group) do
+    user_id = socket.assigns.entry.user.id
+    :ok = Groups.join(group, user_id)
+    Console.audit(socket, "user.group_joined", %{group: group.name}, user_id: user_id)
+  end
+
+  defp left(socket, group) do
+    user_id = socket.assigns.entry.user.id
+    :ok = Groups.leave(group, user_id)
+    Console.audit(socket, "user.group_left", %{group: group.name}, user_id: user_id)
   end
 
   defp role_label(role, clients) do

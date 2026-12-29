@@ -81,6 +81,7 @@ defmodule AuthmkOAuthProviderWeb.Router do
       ] do
       live "/", RealmsLive
       live "/realms/:realm", RealmLive
+      live "/realms/:realm/security", PoliciesLive
       live "/realms/:realm/users", UsersLive
       live "/realms/:realm/users/:id", UserLive
       live "/realms/:realm/groups", GroupsLive
@@ -88,6 +89,7 @@ defmodule AuthmkOAuthProviderWeb.Router do
       live "/realms/:realm/clients", ClientsLive
       live "/realms/:realm/clients/:client_id", ClientLive
       live "/realms/:realm/sessions", SessionsLive
+      live "/realms/:realm/events", EventsLive
     end
   end
 

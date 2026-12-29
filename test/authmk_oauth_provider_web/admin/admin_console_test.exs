@@ -20,7 +20,11 @@ defmodule AuthmkOAuthProviderWeb.AdminConsoleTest do
   defp admin(conn), do: sign_in(conn, "master", "root@example.com")
 
   test "only signed-in admins of the master realm get in", %{conn: conn, acme: acme} do
-    assert {:error, {:redirect, %{to: "/realms/master/login"}}} = live(conn, "/admin")
+    assert {:error, {:redirect, %{to: "/realms/master/login?return=admin"}}} =
+             live(conn, "/admin")
+
+    page = get(build_conn(), "/realms/master/login?return=admin")
+    assert page.resp_body =~ ~s(name="authmk_redirect" value="/admin")
 
     ada = user_fixture(%{email: "ada@example.com"}, [acme])
     # A member of another realm, even signed in there, isn't an admin.
@@ -32,6 +36,11 @@ defmodule AuthmkOAuthProviderWeb.AdminConsoleTest do
 
     assert {:ok, _view, html} = live(admin(conn), "/admin")
     assert html =~ "acme"
+  end
+
+  test "the front page sends signed-in admins to the console", %{conn: conn} do
+    assert get(conn, "/").resp_body =~ ~s(id="open-admin-console")
+    assert redirected_to(get(admin(conn), "/")) == "/admin"
   end
 
   test "the master realm's page links admins to the console", %{conn: conn} do
@@ -177,5 +186,52 @@ defmodule AuthmkOAuthProviderWeb.AdminConsoleTest do
     [session] = Realms.Sessions.list(acme)
     view |> element("#sessions button[phx-value-id='#{session.id}']") |> render_click()
     assert Realms.Sessions.list(acme) == []
+  end
+
+  test "security and email page saves each policy", %{conn: conn, acme: acme} do
+    {:ok, view, _html} = live(admin(conn), "/admin/realms/acme/security")
+
+    view |> form("#password-policy-form", password_policy: %{min_length: "12"}) |> render_submit()
+    view |> form("#brute-force-form", brute_force_policy: %{max_failures: "5"}) |> render_submit()
+    view |> form("#email-settings-form", email_settings: %{from_name: "Acme"}) |> render_submit()
+    view |> form("#branding-form", branding: %{primary_color: "#112233"}) |> render_submit()
+
+    view
+    |> form("#localization-form", localization_settings: %{default_locale: "tr"})
+    |> render_submit()
+
+    assert Realms.password_policy(acme).min_length == 12
+    assert Realms.brute_force_policy(acme).max_failures == 5
+    assert Realms.email_settings(acme).from_name == "Acme"
+    assert Realms.branding(acme).primary_color == "#112233"
+    assert Realms.localization_settings(acme).default_locale == "tr"
+
+    html =
+      view
+      |> form("#password-policy-form", password_policy: %{min_length: "0"})
+      |> render_submit()
+
+    assert html =~ "password-policy-form"
+    assert Realms.password_policy(acme).min_length == 12
+  end
+
+  test "console changes are recorded as the realm's events", %{conn: conn, acme: acme} do
+    conn = admin(conn)
+    {:ok, view, _html} = live(conn, "/admin/realms/acme/roles")
+    view |> form("#role-form", role: %{name: "auditor"}) |> render_submit()
+
+    assert [%{event: "admin.role.created", metadata: %{"role" => "auditor"}} | _] =
+             AuthmkOAuthProvider.AdminEvents.list(acme).events
+
+    {:ok, view, html} = live(conn, "/admin/realms/acme/events")
+    assert html =~ "admin.role.created"
+    assert html =~ "root@example.com"
+
+    html = view |> form("#event-filter", event: "admin.nothing") |> render_change()
+    refute html =~ "admin.role.created"
+
+    # Other realms don't see it.
+    assert AuthmkOAuthProvider.AdminEvents.list(Realms.get_by_name("master")).events
+           |> Enum.all?(&(&1.event != "admin.role.created"))
   end
 end

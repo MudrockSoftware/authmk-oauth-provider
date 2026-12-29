@@ -50,7 +50,8 @@ defmodule AuthmkOAuthProvider.Repo do
     {20_261_229_000_003, AuthmkOAuthProvider.Repo.Migrations.CreateGroups},
     {20_261_229_000_004, AuthmkOAuthProvider.Repo.Migrations.CreateGroupMembers},
     {20_261_229_000_005, AuthmkOAuthProvider.Repo.Migrations.CreateUserRoles},
-    {20_261_229_000_006, AuthmkOAuthProvider.Repo.Migrations.CreateGroupRoles}
+    {20_261_229_000_006, AuthmkOAuthProvider.Repo.Migrations.CreateGroupRoles},
+    {20_261_229_000_007, AuthmkOAuthProvider.Repo.Migrations.AddAuthmkAuditEvents}
   ]
 
   @doc "The migrations, in order, as `{version, module}`."

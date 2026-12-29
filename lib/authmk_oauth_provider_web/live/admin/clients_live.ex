@@ -24,6 +24,8 @@ defmodule AuthmkOAuthProviderWeb.Admin.ClientsLive do
 
     case Clients.create(realm, attrs) do
       {:ok, client} ->
+        :ok = Console.audit(socket, "client.created", %{client_id: client.client_id})
+
         socket =
           if client.secret,
             do: put_flash(socket, :secret, client.secret),

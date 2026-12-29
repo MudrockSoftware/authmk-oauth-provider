@@ -10,7 +10,7 @@ defmodule AuthmkOAuthProviderWeb.AdminAuth do
 
   alias AuthmkOAuthProvider.Admins
 
-  @login "/realms/master/login"
+  @login "/realms/master/login?return=admin"
 
   @doc false
   def on_mount(:repo, _params, _session, socket) do

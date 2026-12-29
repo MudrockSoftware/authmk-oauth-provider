@@ -134,6 +134,8 @@ defmodule AuthmkOAuthProvider.MixProject do
     [
       # Also turns on the git pre-commit hook (.githooks/pre-commit).
       setup: ["deps.get", &git_hooks/1, "assets.setup", "assets.build"],
+      # The admin CLI in development: `mix ctl admin create you@example.com`.
+      ctl: &ctl/1,
       "assets.setup": [fn _args -> bun(~w(install --frozen-lockfile)) end],
       "assets.build": ["compile", fn _args -> build_assets([]) end],
       "assets.deploy": [fn _args -> build_assets(["--minify"]) end, "phx.digest"],
@@ -182,5 +184,16 @@ defmodule AuthmkOAuthProvider.MixProject do
       )
 
     if status != 0, do: Mix.raise("bun #{Enum.join(args, " ")} failed")
+  end
+
+  # AuthmkOAuthProvider.CLI without starting the server, as in a release.
+  defp ctl(args) do
+    Mix.Task.run("compile")
+    Mix.Task.run("app.config")
+
+    case apply(AuthmkOAuthProvider.CLI, :run, [args]) do
+      0 -> :ok
+      status -> exit({:shutdown, status})
+    end
   end
 end

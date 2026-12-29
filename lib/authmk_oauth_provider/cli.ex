@@ -51,8 +51,9 @@ defmodule AuthmkOAuthProvider.CLI do
     migrate               Create the database if needed and apply pending migrations
                           (the server also does this when it starts)
     admin create EMAIL    Create an admin of the master realm (or make an existing
-                          user one). The password is read from --password-file PATH,
-                          or from the first line of standard input. Options:
+                          user one). The password is read from --password-file PATH;
+                          otherwise it is asked for (twice, without echo) in a
+                          terminal, or read from the first line of standard input. Options:
                           --username NAME, --password-file PATH
     realm create NAME     Create a realm. Options: --display-name TEXT
     realm list            List the realms
@@ -322,16 +323,70 @@ defmodule AuthmkOAuthProvider.CLI do
   end
 
   defp read_password(nil) do
-    case IO.gets("") do
-      line when is_binary(line) -> {:ok, String.trim_trailing(line, "\n")}
-      _eof -> {:error, "no password on standard input"}
-    end
+    if Keyword.get(:io.getopts(), :stdin, false), do: ask_password(), else: read_line()
   end
 
   defp read_password(path) do
     case File.read(path) do
       {:ok, contents} -> {:ok, String.trim_trailing(contents, "\n")}
       {:error, reason} -> {:error, "cannot read #{path}: #{:file.format_error(reason)}"}
+    end
+  end
+
+  defp read_line do
+    case IO.gets("") do
+      line when is_binary(line) -> {:ok, String.trim_trailing(line, "\n")}
+      _eof -> {:error, "no password on standard input"}
+    end
+  end
+
+  # In a terminal: asked twice, not shown. Prompts go to standard error.
+  defp ask_password do
+    with {:ok, tty} <- terminal(),
+         {:ok, password} <- hidden(tty, "Password: "),
+         {:ok, ^password} <- hidden(tty, "Repeat password: ") do
+      {:ok, password}
+    else
+      {:ok, _other} -> {:error, "the passwords don't match"}
+      error -> error
+    end
+  end
+
+  defp hidden(tty, prompt) do
+    with :ok <- stty(tty, "-echo") do
+      IO.write(:stderr, prompt)
+
+      try do
+        read_line()
+      after
+        _ = stty(tty, "echo")
+        IO.write(:stderr, "\n")
+      end
+    end
+  end
+
+  # Erlang can't turn off echo without its own shell, and the commands it
+  # runs have no controlling terminal (no /dev/tty): stty is pointed at
+  # the device behind standard input instead.
+  defp terminal do
+    with {:error, _reason} <- File.read_link("/proc/self/fd/0"),
+         {name, 0} <- System.cmd("ps", ["-o", "tty=", "-p", System.pid()]),
+         "/dev/" <> _rest = tty <- "/dev/" <> String.trim(name),
+         true <- File.exists?(tty) do
+      {:ok, tty}
+    else
+      {:ok, "/dev/" <> _rest} = found -> found
+      _other -> {:error, "cannot hide the password here; use --password-file or standard input"}
+    end
+  end
+
+  defp stty(tty, mode) do
+    case System.cmd("sh", ["-c", ~S(stty "$1" < "$2"), "sh", mode, tty], stderr_to_stdout: true) do
+      {_output, 0} ->
+        :ok
+
+      {_output, _status} ->
+        {:error, "cannot hide the password here; use --password-file or standard input"}
     end
   end
 
@@ -342,7 +397,10 @@ defmodule AuthmkOAuthProvider.CLI do
     with {:ok, pid} <- Repo.start_unnamed(database) do
       Repo.use_adapter(database.adapter)
       Repo.put_dynamic_repo(pid)
-      Auth.configure(config)
+      # The command exits when it is done: background jobs (emails,
+      # clean-ups) run in this process, so they finish first and use
+      # its repo.
+      Auth.configure(config, background: :inline)
       start_auth_supervisor(Process.whereis(Module.concat(Auth, Supervisor)))
     end
   end

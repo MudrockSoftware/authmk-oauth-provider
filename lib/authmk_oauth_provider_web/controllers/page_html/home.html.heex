@@ -1,19 +1,46 @@
 <Layouts.app flash={@flash}>
-  <section id="home" class="space-y-6">
-    <div class="flex items-center gap-3">
-      <span class="grid size-10 place-items-center rounded-box bg-primary text-primary-content">
-        <.icon name="lucide-key-round" class="size-5" />
-      </span>
-      <h1 class="text-2xl font-semibold tracking-tight">{gettext("Identity provider")}</h1>
+  <div id="home" class="mx-auto max-w-2xl space-y-8 py-8">
+    <div class="space-y-2">
+      <h1 class="text-3xl font-semibold">{gettext("Identity provider")}</h1>
+      <p class="text-base-content/70">
+        {gettext("Single sign-on with OAuth 2.1 and OpenID Connect for your apps.")}
+      </p>
     </div>
-    <p class="leading-7 text-base-content/80">
-      {gettext(
-        "An OAuth 2.1 and OpenID Connect server built on authmk. Realms, clients, and the admin console are on the way."
-      )}
-    </p>
-    <div class="alert alert-info" role="status">
-      <.icon name="lucide-info" class="size-5" />
-      <span>{gettext("This server is in early development and is not ready for production use.")}</span>
+
+    <div class="grid gap-4 sm:grid-cols-2">
+      <section class="card border border-base-300 bg-base-100">
+        <div class="card-body">
+          <.icon name="lucide-layout-dashboard" class="size-6 text-primary" />
+          <h2 class="card-title text-base">{gettext("Administration")}</h2>
+          <p class="text-sm text-base-content/70">
+            {gettext("Manage realms, users, roles, groups, and the apps that sign in here.")}
+          </p>
+          <div class="card-actions">
+            <.button id="open-admin-console" variant="primary" href="/admin">
+              {gettext("Open the admin console")}
+            </.button>
+          </div>
+        </div>
+      </section>
+
+      <section class="card border border-base-300 bg-base-100">
+        <div class="card-body">
+          <.icon name="lucide-circle-user" class="size-6 text-primary" />
+          <h2 class="card-title text-base">{gettext("Your account")}</h2>
+          <p class="text-sm text-base-content/70">
+            {gettext(
+              "Your account lives in a realm. Open the link your organisation gave you, or go to /realms/your-realm/account."
+            )}
+          </p>
+        </div>
+      </section>
     </div>
-  </section>
+
+    <.alert :if={!@has_master?} kind={:warning} id="home-setup">
+      {gettext("No admin yet. On the server, run:")}
+      <code class="mt-2 block font-mono text-sm">
+        authmk_oauth_providerctl admin create you@example.com
+      </code>
+    </.alert>
+  </div>
 </Layouts.app>

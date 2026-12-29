@@ -27,14 +27,14 @@ defmodule AuthmkOAuthProviderWeb.Admin.GroupsLive do
 
   @impl true
   def handle_event("create", %{"group" => params}, socket) do
-    parent =
-      params["parent_id"] not in [nil, ""] &&
-        Groups.get(socket.assigns.realm, params["parent_id"])
+    realm = socket.assigns.realm
+    parent = if params["parent_id"] not in [nil, ""], do: Groups.get(realm, params["parent_id"])
 
-    case Groups.create(socket.assigns.realm, Map.take(params, ["name", "default"]), parent || nil) do
+    case Groups.create(realm, Map.take(params, ["name", "default"]), parent) do
       {:ok, group} ->
-        {:noreply,
-         socket |> put_flash(:info, gettext("Group %{name} created.", name: group.name)) |> load()}
+        :ok = Console.audit(socket, "group.created", %{group: group.name})
+        message = gettext("Group %{name} created.", name: group.name)
+        {:noreply, socket |> put_flash(:info, message) |> load()}
 
       {:error, changeset} ->
         {:noreply, put_flash(socket, :error, Console.error_text(changeset))}
@@ -42,21 +42,30 @@ defmodule AuthmkOAuthProviderWeb.Admin.GroupsLive do
   end
 
   def handle_event("toggle_default", %{"id" => id}, socket) do
-    with %{} = group <- group(socket, id),
-         do: {:ok, _group} = Groups.update(group, %{default: not group.default})
+    with %{} = group <- group(socket, id) do
+      {:ok, _group} = Groups.update(group, %{default: not group.default})
+
+      :ok =
+        Console.audit(socket, "group.updated", %{group: group.name, default: not group.default})
+    end
 
     {:noreply, load(socket)}
   end
 
   def handle_event("delete", %{"id" => id}, socket) do
-    with %{} = group <- group(socket, id), do: {:ok, _group} = Groups.delete(group)
+    with %{} = group <- group(socket, id) do
+      {:ok, _group} = Groups.delete(group)
+      :ok = Console.audit(socket, "group.deleted", %{group: group.name})
+    end
+
     {:noreply, load(socket)}
   end
 
   def handle_event("grant", %{"group" => id, "role_id" => role_id}, socket) do
     with %{} = group <- group(socket, id),
-         %{} = role <- Roles.get(socket.assigns.realm, role_id) do
-      _result = Groups.grant(group, role)
+         %{} = role <- Roles.get(socket.assigns.realm, role_id),
+         :ok <- Groups.grant(group, role) do
+      :ok = Console.audit(socket, "group.role_granted", %{group: group.name, role: role.name})
     end
 
     {:noreply, load(socket)}
@@ -64,8 +73,10 @@ defmodule AuthmkOAuthProviderWeb.Admin.GroupsLive do
 
   def handle_event("revoke", %{"id" => id, "role" => role_id}, socket) do
     with %{} = group <- group(socket, id),
-         %{} = role <- Roles.get(socket.assigns.realm, role_id),
-         do: :ok = Groups.revoke(group, role)
+         %{} = role <- Roles.get(socket.assigns.realm, role_id) do
+      :ok = Groups.revoke(group, role)
+      :ok = Console.audit(socket, "group.role_revoked", %{group: group.name, role: role.name})
+    end
 
     {:noreply, load(socket)}
   end

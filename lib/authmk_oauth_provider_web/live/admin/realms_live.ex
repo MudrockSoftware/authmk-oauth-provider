@@ -25,6 +25,16 @@ defmodule AuthmkOAuthProviderWeb.Admin.RealmsLive do
   def handle_event("create", %{"realm" => params}, socket) do
     case Realms.create(Map.take(params, ["name", "display_name"])) do
       {:ok, realm} ->
+        :ok =
+          AuthmkOAuthProvider.AdminEvents.record(
+            realm,
+            socket.assigns.current_user,
+            "realm.created",
+            %{
+              name: realm.name
+            }
+          )
+
         {:noreply,
          socket
          |> put_flash(:info, gettext("Realm %{name} created.", name: realm.name))

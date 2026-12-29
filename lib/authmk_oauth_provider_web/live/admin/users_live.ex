@@ -30,6 +30,8 @@ defmodule AuthmkOAuthProviderWeb.Admin.UsersLive do
 
     case Users.add(realm, params) do
       {:ok, user, how} ->
+        :ok = Console.audit(socket, "user.#{how}", %{email: user.email}, user_id: user.id)
+
         message =
           if how == :created,
             do: gettext("User %{email} created.", email: user.email),

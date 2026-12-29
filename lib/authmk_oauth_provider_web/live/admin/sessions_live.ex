@@ -29,6 +29,7 @@ defmodule AuthmkOAuthProviderWeb.Admin.SessionsLive do
   @impl true
   def handle_event("revoke", %{"id" => id}, socket) do
     :ok = Sessions.revoke(socket.assigns.realm, id)
+    :ok = Console.audit(socket, "session.ended")
     {:noreply, socket |> put_flash(:info, gettext("Session ended.")) |> load()}
   end
 

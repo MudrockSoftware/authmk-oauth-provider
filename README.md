@@ -65,6 +65,18 @@ authmk_oauth_providerctl migrate          # apply pending migrations
 authmk_oauth_providerctl health           # is the running server ready?
 ```
 
+The first admin of the admin console (`/admin`) is made with
+`authmk_oauth_providerctl admin create EMAIL`. In a terminal it asks for the
+password twice, without showing it; scripts can pipe it to standard input or
+pass `--password-file PATH`. In development the CLI is `mix ctl`:
+
+```sh
+mise exec -- mix ctl admin create you@example.com
+```
+
+authmk's own `mix authmk.create_admin` doesn't make console admins: they must
+be members of the `master` realm, which only `admin create` arranges.
+
 Health checks (`/health/live`, `/health/ready`) and Prometheus metrics
 (`/metrics`) are on a separate management listener, `127.0.0.1:9000` by
 default. See [docs/security.md](docs/security.md) for the security model and
